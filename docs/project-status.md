@@ -2,30 +2,41 @@
 
 Last reviewed: 2026-12-17
 
-- **Current milestone:** Engineering baseline approved.
+- **Current milestone:** Sprint 1 complete and approved.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
-- **Next:** ZEISS-003 requirements and acceptance criteria (not started).
+- **Completed in Sprint 1:** ZEISS-003 [requirements and acceptance criteria](requirements.md),
+  ZEISS-004 [Product entity](../src/backend/ProductManagement.Domain/Products/Product.cs)
+  and ZEISS-005 [business rules and unit tests](../tests/ProductManagement.Domain.UnitTests/Products/ProductTests.cs).
+- **Next planned:** ZEISS-006 SQL Server development environment (not started).
 
 ## Verified build and tests
 
-With SDK 10.0.116, restore succeeded and all seven projects built with zero
-warnings and zero errors. The single xUnit v3 integration test passed:
-`GET /health` returned HTTP 200 in the test host. The Domain and Application
-unit test projects contain no tests yet. Formatting verification passed.
-The documented local startup command also returned HTTP 200 from `GET /health`.
+With SDK 10.0.116, restore succeeded and all seven projects built before and
+after formatting with zero warnings and zero errors. All 38 xUnit v3 Domain
+test cases and the single integration test passed, with no failures or skips.
+The integration test verified HTTP 200 from `GET /health` in the test host.
+Formatting verification and `git diff --check` passed. The Application unit test
+project remains empty.
 
 ## Implemented functionality
 
+Product creation, detail edits and stock adjustments enforce the local rules
+in D-01 through D-05. Invalid arguments are rejected before mutation.
+Stock operations distinguish insufficient stock from overflow. The caller
+supplies UTC timestamps; equivalent normalized edits preserve the last update.
+New products have a transient ID of zero.
+
 The API startup registers controllers, Problem Details and health checks.
-There are no product workflows, database configuration or Angular application.
-The [roadmap](implementation-plan.md) covers product and stock operations,
-EF Core with SQL Server, Angular, Docker and delivery automation.
+There are no product endpoints, application use cases, database configuration
+or Angular application.
 
-## Outstanding decisions
+## Remaining verification
 
-Clarify product fields and validation,
-six-digit ID bounds and exhaustion, stock conflict behavior, and search and
-filter semantics. Distributed uniqueness and concurrent stock integrity
-remain unverified until tested against shared SQL Server infrastructure.
+The [requirements](requirements.md) separate assessment obligations from
+project choices, including the proposed HTTP contracts. Database-generated
+IDs, exhaustion handling and concurrent writes (D-06 through D-08) still need
+implementation and tests against shared SQL Server. Domain tests do not prove
+distributed uniqueness or protection against lost updates. See the
+[roadmap](implementation-plan.md) for later work.

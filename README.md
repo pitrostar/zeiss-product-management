@@ -1,14 +1,17 @@
 # Product Management
 
 A product and inventory management assessment for Carl Zeiss Vision International.
-The current milestone is a buildable ASP.NET Core backend with a health endpoint.
+The backend currently includes a product domain model and an ASP.NET Core health endpoint.
 
 ## What works today
 
 - `GET /health` returns HTTP 200 when the application is healthy. It does not
   probe a database.
-- An xUnit v3 integration test exercises the endpoint through the ASP.NET Core
-  test host. The Domain and Application unit test projects are empty.
+- [Product](src/backend/ProductManagement.Domain/Products/Product.cs) validates
+  creation, detail edits and stock adjustments in memory. It does not allocate
+  IDs or persist changes.
+- xUnit v3 tests cover domain rules and exercise the health endpoint through
+  the ASP.NET Core test host. The Application unit test project is still empty.
 
 ## Build and test
 
@@ -21,6 +24,7 @@ From the repository root:
 ```sh
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
+dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 ```
@@ -34,10 +38,10 @@ dotnet run --project src/backend/ProductManagement.Api --no-build --no-launch-pr
 ## Architecture and planned work
 
 The C# 14 solution follows [ADR-001: Pragmatic Clean Architecture](docs/adr/001-clean-architecture.md).
-Domain will hold business rules, Application will coordinate use cases, and
+Domain holds product business rules, Application will coordinate use cases, and
 Infrastructure will supply persistence. The API composes these layers.
 
-Product CRUD, search, stock filtering and adjustments are planned. EF Core
+The [product API routes](docs/requirements.md) are planned, not exposed. EF Core
 with SQL Server, an Angular 22/TypeScript client and full-stack Docker setup
 are not yet available.
 

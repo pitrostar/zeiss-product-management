@@ -11,7 +11,7 @@ for current implementation progress.
 
 In descending order:
 
-1. Approved assessment requirements (planned in ZEISS-003).
+1. [Assessment requirements](docs/requirements.md#mandatory-assessment-requirements) (ZEISS-003).
 2. Approved ADRs, starting with [ADR-001](docs/adr/001-clean-architecture.md).
 3. [Engineering standards](docs/development-standards.md).
 4. The approved task and its acceptance criteria.
@@ -114,13 +114,14 @@ Run from the repository root:
 ```sh
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
+dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 git diff --check
 git status --short
 ```
 
-Expand validation as Domain, Application, database integration and frontend
+Expand validation as Application, database integration and frontend
 tests land. Only report success for commands actually run and completed successfully.
 
 ## Definition of done
