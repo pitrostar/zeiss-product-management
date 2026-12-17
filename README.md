@@ -2,8 +2,8 @@
 
 A product and inventory management assessment for Carl Zeiss Vision International.
 The .NET 10 backend supports product CRUD, inventory adjustments and queries
-through Application services backed by SQL Server. Only the health endpoint
-is available over HTTP.
+through nine REST operations backed by SQL Server. The Angular client and
+full-stack Docker execution are not yet implemented.
 
 ## What works today
 
@@ -18,7 +18,79 @@ is available over HTTP.
   Application tests use a controlled repository and clock. SQL tests cover
   generated IDs, optimistic edits and competing inventory adjustments.
 
-## Product use cases (not HTTP endpoints)
+## REST API
+
+After [configuring SQL Server](#local-sql-server-zeiss-006) and
+[initializing the database](#initialize-the-database-and-run-the-api), start
+the Development host from the repository root:
+
+```sh
+ASPNETCORE_ENVIRONMENT=Development python3 scripts/local-db.py run --project src/backend/ProductManagement.Api --no-build --no-launch-profile -- --urls http://localhost:5050
+```
+
+Base URL: <http://localhost:5050>. In Development, open
+[Swagger UI](http://localhost:5050/swagger/index.html) or the
+[OpenAPI document](http://localhost:5050/openapi/v1.json). ASP.NET Core
+generates one document; Swagger UI serves its interactive viewer. Neither
+route is mapped in Production. The command above explicitly selects port
+5050 instead of the IDE launch profile's default port.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| GET | `/api/products` | 200 array, ordered by ID |
+| POST | `/api/products` | 201 product and Location |
+| GET | `/api/products/{id}` | 200 product |
+| PUT | `/api/products/{id}` | 204, including current no-ops |
+| DELETE | `/api/products/{id}` | 204, hard delete without a version |
+| POST | `/api/products/{id}/add-to-stock/{quantity}` | 200 updated product |
+| POST | `/api/products/{id}/decrement-stock/{quantity}` | 200 updated product |
+| GET | `/api/products/search?name=ens` | 200 literal case-insensitive matches |
+| GET | `/api/products/stock-level?min=0&max=10` | 200 inclusive matches |
+
+```sh
+curl -i http://localhost:5050/api/products/100000
+curl 'http://localhost:5050/api/products/stock-level?min=0&max=10'
+```
+
+See [runnable requests](src/backend/ProductManagement.Api/ProductManagement.Api.http)
+for all nine operations. Use a disposable assessment database for writes:
+Swagger's **Execute** and the HTTP file make real requests. In VS Code REST
+Client run the named create and current requests before the edit. The file
+uses the created ID, not a seed ID.
+
+POST accepts JSON `name`, optional `description`, `price` and `stock`.
+PUT takes the ID from the route and accepts `name`, optional `description`,
+`price` and `version`. Omitting description clears it. Unknown JSON properties
+are rejected (400), including IDs, timestamps, stock on PUT and version on
+POST. Required numeric values must be JSON numbers, not strings or null.
+Zero price and initial stock are valid. Both range parameters are required.
+Search requires `name`; an explicitly blank value returns `[]`.
+
+Copy the latest opaque `version` from GET into PUT. On a stale version
+(even an equivalent edit), reload and reconcile before resubmitting. A
+successful PUT has no body: GET again for the current version. Stock
+changes also refresh the version. Never blindly replay a stock delta
+after an ambiguous transport failure.
+
+### Error responses
+
+Product validation and business failures use `application/problem+json`
+with `status`, `title`, `code` and `traceId`. Validation also returns
+`errors`, keyed by public field name or `body` for an invalid payload.
+Use `traceId` to correlate unexpected errors with server logs.
+
+| Status | Code |
+| --- | --- |
+| 400 | `validation_failed` |
+| 404 | `product_not_found` |
+| 409 | `insufficient_stock`, `stock_overflow`, `concurrency_conflict` |
+| 500 | `identifier_capacity_exhausted`, `internal_error` |
+
+Unsupported content types can produce framework HTTP 415. A cancelled
+client connection may close without a response. Unexpected internal
+cancellation on a live request returns 500 `internal_error`.
+
+## Product use cases
 
 The API composes scoped [commands](src/backend/ProductManagement.Application/Products/ProductCommands.cs)
 and [queries](src/backend/ProductManagement.Application/Products/ProductQueries.cs)
@@ -48,7 +120,7 @@ and the system UTC clock. All operations take a cancellation token.
   distinguishes success, field validation errors, missing products, insufficient
   stock, overflow, concurrency conflicts and identifier exhaustion. GetAll
   returns the list directly. Unexpected failures and cancellation propagate.
-  Future HTTP DTOs must distinguish missing required numbers from zero.
+  The controller maps stock to InitialStock and version to ExpectedVersion.
 
 ## Build and test
 
@@ -73,6 +145,10 @@ dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 
 The SQL fixture shares one disposable SQL Server container across cases, with
 a separate database per case. It never uses the application connection string.
+[HTTP tests](tests/ProductManagement.IntegrationTests/Products) use
+WebApplicationFactory, migrate fresh test databases and verify the host
+targets the isolated database before any mutation. Run the integration
+command above for all routes, error contracts, health and OpenAPI checks.
 Docker must be reachable and its published ports must accept connections.
 Without Docker, run both unit suites and select only the health smoke test:
 
@@ -169,7 +245,7 @@ python3 scripts/local-db.py ef migrations script --project "$infra" --startup-pr
 python3 scripts/local-db.py ef database update --project "$infra" --startup-project "$api"
 python3 scripts/local-db.py ef migrations list --project "$infra" --startup-project "$api"
 python3 scripts/local-db.py ef migrations has-pending-model-changes --project "$infra" --startup-project "$api"
-python3 scripts/local-db.py run --project "$api" --no-build --no-launch-profile -- --urls http://localhost:5050
+ASPNETCORE_ENVIRONMENT=Development python3 scripts/local-db.py run --project "$api" --no-build --no-launch-profile -- --urls http://localhost:5050
 ```
 
 Open <http://localhost:5050/health>. This is a liveness check, not a SQL
@@ -209,8 +285,7 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-The [product routes](docs/requirements.md), HTTP binding, Problem Details
-translation, OpenAPI, independent HTTP-host verification, Angular client,
+Independent multi-host HTTP verification of IDs and inventory, Angular client,
 full-stack Compose startup and dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),

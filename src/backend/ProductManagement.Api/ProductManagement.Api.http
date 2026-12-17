@@ -1,6 +1,57 @@
-@ProductManagement.Api_HostAddress = http://localhost:5239
+@baseUrl = http://localhost:5050
+@products = {{baseUrl}}/api/products
 
-GET {{ProductManagement.Api_HostAddress}}/health
-Accept: text/plain
+### Health (no database probe)
+GET {{baseUrl}}/health
+
+### List products
+GET {{products}}
+
+### Search by literal substring
+GET {{products}}/search?name=ens
+
+### Inclusive range
+GET {{products}}/stock-level?min=0&max=10
+
+### Use a disposable assessment database for the write examples below.
+# Run create first; VS Code REST Client uses its response for the ID.
+# @name create
+POST {{products}}
+Content-Type: application/json
+
+{
+  "name": "Bench lens",
+  "description": "Sample",
+  "price": 12.50,
+  "stock": 5
+}
 
 ###
+@productId = {{create.response.body.$.id}}
+
+### Retrieve the latest version before each edit
+# @name current
+GET {{products}}/{{productId}}
+
+###
+@version = {{current.response.body.$.version}}
+
+### Edit details (204); GET again to refresh the version
+PUT {{products}}/{{productId}}
+Content-Type: application/json
+
+{
+  "name": "Bench lens II",
+  "description": null,
+  "price": 14.00,
+  "version": "{{version}}"
+}
+
+### Add two units
+POST {{products}}/{{productId}}/add-to-stock/2
+
+### Remove one unit
+POST {{products}}/{{productId}}/decrement-stock/1
+
+### Delete the created example
+DELETE {{products}}/{{productId}}

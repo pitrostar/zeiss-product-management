@@ -52,11 +52,15 @@ result set with expected matches and non-matches.
 | D-07 | Proposed allocator: non-cycling SQL Server sequence with database uniqueness enforcement. Gaps are acceptable. Do not intentionally reuse deleted IDs. Exhaustion must fail without wrapping. | On an isolated database, delete and recreate, allocate the last ID, then check controlled failure and unchanged rows. |
 | D-08 | Protect stock writes at the database boundary against lost updates and negative balances. | Race independent SQL Server connections; reconcile final stock with accepted deltas and check competing decrements cannot overdraw. |
 
-### Proposed HTTP contracts
+### Implemented HTTP contracts
 
-These are planned contracts, not implemented endpoints. The HTTP 200 success
-codes in A-06 and A-07 are mandatory. Verify the following with HTTP integration
-tests, checking response bodies, headers and persisted state as appropriate.
+The [REST API](../README.md#rest-api) implements the following decisions.
+The HTTP 200 success codes in A-06 and A-07 are mandatory. POST and PUT
+reject unsupported JSON fields. PUT requires the latest opaque Base64
+`version`, including for a no-op. Both stock bounds must be present.
+Omitting the name query is invalid; an explicit blank name returns an empty
+array. See [HTTP tests](../tests/ProductManagement.IntegrationTests/Products)
+for response bodies, headers and persisted state.
 
 | ID | Acceptance criterion | Example check |
 | --- | --- | --- |

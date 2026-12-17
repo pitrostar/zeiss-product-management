@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-17
 
-- **Current milestone:** Sprint 3 complete and approved.
+- **Current milestone:** Sprint 4 complete. Next: distributed HTTP verification.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
@@ -14,14 +14,19 @@ Last reviewed: 2026-12-17
 - **Completed in Sprint 2:** ZEISS-007 EF Core persistence, ZEISS-008
   [sequence-backed identifiers](adr/002-product-id-generation.md) and ZEISS-009
   initial migration with eight assessment products.
-- **Sprint 3:** ZEISS-010 [Application contracts](../README.md#product-use-cases-not-http-endpoints),
+- **Completed and approved in Sprint 3:** ZEISS-010 [Application contracts](../README.md#product-use-cases),
   ZEISS-011 product CRUD, ZEISS-012 [atomic inventory adjustments](adr/003-stock-concurrency.md)
   and ZEISS-013 partial name search and inclusive stock filtering.
-- **Next milestone (Sprint 4):** ZEISS-014 REST controllers and ZEISS-015 HTTP validation
+- **Completed and approved in Sprint 4:** ZEISS-014 [REST controllers](../README.md#rest-api), ZEISS-015 HTTP validation
   and error translation, ZEISS-016 OpenAPI and ZEISS-017 HTTP integration tests.
 
 ## Verified build and tests
 
+- **Sprint 4 agent verification:** SDK 10.0.116 restored tools and packages.
+  All seven projects built with zero warnings and errors. All 101 tests
+  passed (38 Domain, 25 Application, 38 integration; none failed or skipped).
+  Formatting verification, EF model consistency and `git diff --check` passed.
+  No migration changed. The API dependency audit reported no known vulnerabilities.
 - **Sprint 3 agent verification:** SDK 10.0.116 restored tools and packages.
   All seven projects built before and after formatting with zero warnings
   and errors. All 90 cases passed (38 Domain, 25 Application, 27 integration;
@@ -46,7 +51,8 @@ New products have a transient ID of zero.
 The API startup registers controllers, Problem Details and health checks.
 It composes scoped Application commands and queries with the SQL Server
 repository and system clock without connecting or migrating at startup.
-Product endpoints and Angular are not implemented.
+All nine product operations are available over HTTP. Development exposes
+Swagger UI and one OpenAPI 3.1.1 document. Angular is not implemented.
 
 ## SQL Server development environment
 
@@ -99,9 +105,25 @@ Read-only checks before and after validation matched: initial migration,
 eight products (100000–100007), identical SHA-256 of all ordered product rows
 including versions, and sequence value 100007.
 
+## Sprint 4 HTTP verification
+
+[Seven HTTP scenarios](../tests/ProductManagement.IntegrationTests/Products/ProductHttpTests.cs)
+used WebApplicationFactory and isolated, migrated SQL Server databases.
+They verify all nine routes, Location and JSON contracts, persistence,
+stale edits, inventory limits, search, filters, invalid requests and sequence
+exhaustion. [Four contract cases](../tests/ProductManagement.IntegrationTests/Products/ApiContractTests.cs)
+verify the OpenAPI document and UI, safe production failures, disabled
+production documentation and client disconnects. Unexpected cancellation
+on a live request returns a safe 500 with a trace ID, not 499.
+
+A read-only local smoke test verified health, all four product GET operations,
+Swagger UI and the nine-operation document. The development migration, eight
+products, ordered row digest and sequence value 100007 matched the pre-test
+snapshot. Docker events confirmed cleanup of the test SQL Server and Ryuk.
+
 ## Remaining verification
 
-Repository tests do not establish distributed HTTP identifier uniqueness
-or stock behavior (ZEISS-018/019). Safe HTTP error translation, a dedicated migration
-runner and full-stack Compose startup remain planned. See the
+Single-host tests do not establish distributed HTTP identifier uniqueness
+or stock behavior (ZEISS-018/019). A dedicated migration runner, Angular
+and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).
