@@ -1,9 +1,12 @@
+using ProductManagement.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Register application services.
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddPersistence(builder.Configuration);
 
 var app = builder.Build();
 

@@ -18,7 +18,9 @@ public sealed class HealthEndpointTests
     public async Task GetHealth_WhenApplicationIsRunning_ReturnsOk()
     {
         // Arrange
-        using var client = _factory.CreateClient();
+        await using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:DefaultConnection", "Server=127.0.0.1,1;Database=HealthTest"));
+        using var client = factory.CreateClient();
 
         // Act
         using var response = await client.GetAsync(

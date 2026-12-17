@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\ProductManagement.Api\ProductManagement.Api.csproj" />
+    <ProjectReference Include="..\..\src\backend\ProductManagement.Infrastructure\ProductManagement.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
