@@ -78,7 +78,7 @@ public sealed class Product
         return StockAdjustmentResult.Applied;
     }
 
-    private static (string Name, string? Description) ValidateDetails(string name, string? description, decimal price)
+    public static (string Name, string? Description) ValidateDetails(string name, string? description, decimal price)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         name = name.Trim();

@@ -5,7 +5,8 @@ using ProductManagement.Infrastructure.Persistence;
 
 namespace ProductManagement.IntegrationTests.Persistence;
 
-public sealed class ProductPersistenceTests(SqlServerFixture server) : IClassFixture<SqlServerFixture>
+[Collection<SqlServerCollection>]
+public sealed class ProductPersistenceTests(SqlServerFixture server)
 {
     private static readonly DateTimeOffset Created = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static CancellationToken Token => TestContext.Current.CancellationToken;

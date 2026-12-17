@@ -1,3 +1,4 @@
+using ProductManagement.Api;
 using ProductManagement.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddProductUseCases();
 builder.Services.AddPersistence(builder.Configuration);
 
 var app = builder.Build();

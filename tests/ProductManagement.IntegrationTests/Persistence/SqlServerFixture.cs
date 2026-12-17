@@ -37,3 +37,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 }
+
+[CollectionDefinition]
+public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
+{
+}
