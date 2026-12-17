@@ -1,47 +1,46 @@
 # Product Management
 
-A full-stack product and inventory management application
-built with ASP.NET Core and Angular.
+A product and inventory management assessment for Carl Zeiss Vision International.
+The current milestone is a buildable ASP.NET Core backend with a health endpoint.
 
-## Technology Stack
+## What works today
 
-- .NET 10 LTS
-- C# 14
-- ASP.NET Core Web API
-- Entity Framework Core
-- SQL Server
-- Angular
-- TypeScript
-- Docker
-- xUnit
+- `GET /health` returns HTTP 200 when the application is healthy. It does not
+  probe a database.
+- An xUnit v3 integration test exercises the endpoint through the ASP.NET Core
+  test host. The Domain and Application unit test projects are empty.
 
-## Architecture
+## Build and test
 
-The backend follows a pragmatic Clean Architecture approach.
+Use the .NET 10 SDK selected by [global.json](global.json) (10.0.116 or a
+compatible later patch in the same feature band). Initial restore needs access
+to the NuGet packages. No Node.js, Docker or SQL Server setup is needed today.
 
-- Domain: business entities and rules.
-- Application: use cases and abstractions.
-- Infrastructure: persistence and external implementations.
-- API: HTTP endpoints and application composition.
+From the repository root:
 
-## Getting Started
+```sh
+dotnet restore ProductManagement.slnx
+dotnet build ProductManagement.slnx --no-restore
+dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
+dotnet format ProductManagement.slnx --verify-no-changes --no-restore
+```
 
-### Prerequisites
+To try the API, start it locally and open <http://localhost:5050/health>:
 
-- .NET 10 SDK
-- Node.js 24
-- Docker
-- Docker Compose
+```sh
+dotnet run --project src/backend/ProductManagement.Api --no-build --no-launch-profile -- --urls http://localhost:5050
+```
 
-### Build
+## Architecture and planned work
 
-    dotnet restore
-    dotnet build
+The C# 14 solution follows [ADR-001: Pragmatic Clean Architecture](docs/adr/001-clean-architecture.md).
+Domain will hold business rules, Application will coordinate use cases, and
+Infrastructure will supply persistence. The API composes these layers.
 
-### Run Tests
+Product CRUD, search, stock filtering and adjustments are planned. EF Core
+with SQL Server, an Angular 22/TypeScript client and full-stack Docker setup
+are not yet available.
 
-    dotnet test
-
-## Development Status
-
-Work in progress.
+See the [engineering standards](docs/development-standards.md),
+[implementation plan](docs/implementation-plan.md) and
+[project status](docs/project-status.md).

@@ -1,0 +1,132 @@
+# Repository instructions
+
+## Project overview
+
+This project is a product and inventory management application. Its intended
+architecture pairs an Angular client with an ASP.NET Core Web API and uses
+EF Core with SQL Server for persistence. Consult [project status](docs/project-status.md)
+for current implementation progress.
+
+## Source of truth
+
+In descending order:
+
+1. Approved assessment requirements (planned in ZEISS-003).
+2. Approved ADRs, starting with [ADR-001](docs/adr/001-clean-architecture.md).
+3. [Engineering standards](docs/development-standards.md).
+4. The approved task and its acceptance criteria.
+
+Never invent requirements. Report conflicts with requirements or ADRs before
+proceeding. The [roadmap](docs/implementation-plan.md) is not a specification.
+
+## Architecture rules
+
+Keep the pragmatic modular monolith, not microservices.
+
+- Domain references no other layer, EF Core, ASP.NET Core or infrastructure packages.
+- Application depends on Domain and owns use cases and abstractions.
+- Infrastructure implements Application abstractions and may reference Domain.
+- API composes Application and Infrastructure. Keep controllers thin: no
+  business rules or direct persistence access.
+
+Avoid generic repositories and unnecessary framework abstractions.
+
+## Engineering principles
+
+Apply SOLID, KISS, DRY and YAGNI. Separate concerns, invert dependencies,
+encapsulate behavior, make invariants explicit and validate early. Prefer the
+simplest correct solution. Add packages, frameworks, services or patterns only
+for a demonstrated need.
+
+## Backend rules
+
+- Use .NET 10, C# 14, nullable references, explicit access modifiers and
+  file-scoped namespaces. Follow [.editorconfig](.editorconfig).
+- Inject dependencies. Use async I/O and propagate `CancellationToken`.
+- Use explicit HTTP DTOs. Do not expose domain entities without approved justification.
+- Log structured events. Use UTC timestamps and inject `TimeProvider` for
+  testable time-dependent business behavior.
+- Manage versions in [Directory.Packages.props](Directory.Packages.props),
+  never on `PackageReference`. Do not suppress warnings, analyzers or security
+  checks to pass a build.
+
+## Persistence rules (planned)
+
+Use EF Core Code First migrations and SQL Server constraints. Guarantee
+distributed ID uniqueness in the database, never with static counters,
+process-local locks or `MAX(id) + 1`. Protect concurrent stock changes from
+lost updates and never allow negative inventory. Verify before claiming support.
+
+## Frontend rules (planned)
+
+Use Angular 22 standalone components organized by feature, strict TypeScript,
+Reactive Forms and HttpClient. Use Signals and RxJS where appropriate; justify
+global state libraries with actual complexity. Build accessible, responsive
+views with explicit loading, empty, success and error states.
+
+## Testing rules
+
+Add meaningful deterministic tests with each change, not coverage filler.
+Use xUnit v3 and Arrange, Act, Assert for backend tests. Cover normal cases,
+boundaries, invalid input and relevant failures.
+
+Test sequences, transactions and concurrency against SQL Server, not EF Core
+InMemory. Check ID uniqueness across independent app instances sharing one
+database. Check concurrent stock operations for lost updates and negative stock.
+
+## Task workflow
+
+1. Read relevant instructions and documentation.
+2. Inspect the existing implementation and working tree.
+3. Identify scope and acceptance criteria.
+4. Report material assumptions or conflicts.
+5. Implement the smallest coherent change.
+6. Add or update relevant tests.
+7. Run applicable validation.
+8. Review the diff and untracked files.
+9. Update project status when appropriate.
+10. Report actual results and propose a commit message.
+11. Wait for explicit developer approval before committing. Do not start unrelated work.
+
+## Git rules
+
+Use English Conventional Commits: `type(scope): imperative description`.
+Explain motivation, design implications or implementation details in the body
+when useful. Keep commits coherent, normally pairing functionality with tests.
+Never manufacture intermediate commits, dates, authorship or history.
+
+Stage only reviewed, relevant paths, never indiscriminately. Require explicit
+developer approval to commit, push, amend, rebase, rewrite history or change
+Git identity.
+
+## Security rules
+
+Never commit credentials, secrets, tokens, private keys or machine-specific
+authentication settings. Use environment variables, user secrets or approved
+local secret storage. Never print secrets in logs, terminals or reports.
+Do not access unrelated repositories or credentials. Obtain explicit approval
+before changing global machine configuration.
+
+## Validation commands
+
+Run from the repository root:
+
+```sh
+dotnet restore ProductManagement.slnx
+dotnet build ProductManagement.slnx --no-restore
+dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
+dotnet format ProductManagement.slnx --verify-no-changes --no-restore
+git diff --check
+git status --short
+```
+
+Expand validation as Domain, Application, database integration and frontend
+tests land. Only report success for commands actually run and completed successfully.
+
+## Definition of done
+
+Meet acceptance criteria and respect layer boundaries. Build without new
+warnings, pass relevant tests and verify formatting. Review changes, update
+necessary documentation and exclude secrets and unrelated artifacts. Report
+remaining risks and limitations and propose a descriptive commit message.
+Completion does not authorize a commit.
