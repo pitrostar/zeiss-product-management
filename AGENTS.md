@@ -119,6 +119,7 @@ dotnet tool restore
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
 dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
+dotnet test tests/ProductManagement.Application.UnitTests --no-build --no-restore
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 python3 scripts/local-db.py ef migrations has-pending-model-changes --project src/backend/ProductManagement.Infrastructure --startup-project src/backend/ProductManagement.Api --no-build
@@ -126,8 +127,7 @@ git diff --check
 git status --short --untracked-files=all
 ```
 
-Expand validation as Application and frontend
-tests land. Only report success for commands actually run and completed successfully.
+Expand validation as frontend tests land. Only report success for commands actually run and completed successfully.
 
 ## Definition of done
 

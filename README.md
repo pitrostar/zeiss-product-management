@@ -1,8 +1,9 @@
 # Product Management
 
 A product and inventory management assessment for Carl Zeiss Vision International.
-The .NET 10 backend includes a product domain model, SQL Server persistence
-and an ASP.NET Core health endpoint.
+The .NET 10 backend supports product CRUD, inventory adjustments and queries
+through Application services backed by SQL Server. Only the health endpoint
+is available over HTTP.
 
 ## What works today
 
@@ -14,7 +15,40 @@ and an ASP.NET Core health endpoint.
   maps products with EF Core, including generated IDs and a shadow rowversion.
 - xUnit v3 tests cover domain rules and exercise the health endpoint through
   the ASP.NET Core test host. Integration tests also exercise real SQL Server.
-  The Application unit test project is still empty.
+  Application tests use a controlled repository and clock. SQL tests cover
+  generated IDs, optimistic edits and competing inventory adjustments.
+
+## Product use cases (not HTTP endpoints)
+
+The API composes scoped [commands](src/backend/ProductManagement.Application/Products/ProductCommands.cs)
+and [queries](src/backend/ProductManagement.Application/Products/ProductQueries.cs)
+with the SQL implementation of [IProductRepository](src/backend/ProductManagement.Application/Products/IProductRepository.cs)
+and the system UTC clock. All operations take a cancellation token.
+
+- Create accepts name, optional description, EUR price and initial stock.
+  SQL Server assigns the ID. Get by six-digit ID, creation, edits and stock
+  changes return a [ProductDto](src/backend/ProductManagement.Application/Products/ProductContracts.cs)
+  with ID, normalized name and description, price, stock, creation time,
+  nullable update time (both UTC) and version.
+- Version is the canonical, padded Base64 encoding of the eight rowversion
+  bytes. Treat it as opaque. Supply it unchanged as ExpectedVersion with ID,
+  name, description and price for an edit. A current normalized no-op keeps
+  time and version; stale edits conflict even if equivalent. Delete by ID
+  hard-deletes the current row without checking version and returns its ID.
+  Deletion never resets the sequence.
+- AddStock and DecrementStock accept ID and a positive quantity. See
+  [ADR-003](docs/adr/003-stock-concurrency.md) for conditional writes,
+  failure classification and transactional read-back.
+- GetAll, Search and Filter return ID-ordered snapshots including zero stock.
+  Search trims text; blank yields no matches, null or over 150 trimmed
+  characters is invalid. Substrings are literal (including %, _ and [) and
+  use Latin1_General_100_CI_AS_SC (case-insensitive, accent-sensitive).
+  Stock ranges include both bounds and require 0 ≤ minimum ≤ maximum.
+- [ProductResult](src/backend/ProductManagement.Application/Products/ProductResult.cs)
+  distinguishes success, field validation errors, missing products, insufficient
+  stock, overflow, concurrency conflicts and identifier exhaustion. GetAll
+  returns the list directly. Unexpected failures and cancellation propagate.
+  Future HTTP DTOs must distinguish missing required numbers from zero.
 
 ## Build and test
 
@@ -32,6 +66,7 @@ dotnet tool restore
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
 dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
+dotnet test tests/ProductManagement.Application.UnitTests --no-build --no-restore
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 ```
@@ -39,7 +74,7 @@ dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 The SQL fixture shares one disposable SQL Server container across cases, with
 a separate database per case. It never uses the application connection string.
 Docker must be reachable and its published ports must accept connections.
-Without Docker, run the Domain tests and select only the health smoke test:
+Without Docker, run both unit suites and select only the health smoke test:
 
 ```sh
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore --filter FullyQualifiedName~HealthEndpointTests
@@ -174,8 +209,8 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-The [product routes](docs/requirements.md), application use cases, atomic
-stock adjustments, independent HTTP-host verification, Angular client,
+The [product routes](docs/requirements.md), HTTP binding, Problem Details
+translation, OpenAPI, independent HTTP-host verification, Angular client,
 full-stack Compose startup and dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),

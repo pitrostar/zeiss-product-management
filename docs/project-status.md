@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-17
 
-- **Current milestone:** Sprint 2 complete and approved.
+- **Current milestone:** Sprint 3 complete and approved.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
@@ -14,19 +14,26 @@ Last reviewed: 2026-12-17
 - **Completed in Sprint 2:** ZEISS-007 EF Core persistence, ZEISS-008
   [sequence-backed identifiers](adr/002-product-id-generation.md) and ZEISS-009
   initial migration with eight assessment products.
-- **Next planned:** ZEISS-010 Application contracts and abstractions, then
-  ZEISS-011 product CRUD use cases.
+- **Sprint 3:** ZEISS-010 [Application contracts](../README.md#product-use-cases-not-http-endpoints),
+  ZEISS-011 product CRUD, ZEISS-012 [atomic inventory adjustments](adr/003-stock-concurrency.md)
+  and ZEISS-013 partial name search and inclusive stock filtering.
+- **Next milestone (Sprint 4):** ZEISS-014 REST controllers and ZEISS-015 HTTP validation
+  and error translation, ZEISS-016 OpenAPI and ZEISS-017 HTTP integration tests.
 
 ## Verified build and tests
 
-- **Developer verification:** All 16 integration cases passed in 21.6 seconds
+- **Sprint 3 agent verification:** SDK 10.0.116 restored tools and packages.
+  All seven projects built before and after formatting with zero warnings
+  and errors. All 90 cases passed (38 Domain, 25 Application, 27 integration;
+  no failures or skips). Formatting verification, the EF model check and
+  `git diff --check` passed. No migration changed.
+- **Sprint 2 developer verification:** All 16 integration cases passed in 21.6 seconds
   with no failures or skips. The local EF migration listing succeeded, and
   VS Code retrieved all eight seeded products.
-- **Agent verification:** With SDK 10.0.116, local tool and package restore
+- **Sprint 2 agent verification:** With SDK 10.0.116, local tool and package restore
   succeeded and all seven projects built with zero warnings and errors.
   All 54 cases passed (38 Domain, 16 integration; no failures or skips).
-  Formatting verification and `git diff --check` passed. The Application
-  unit test project remains empty.
+  Formatting verification and `git diff --check` passed.
 
 ## Implemented functionality
 
@@ -37,8 +44,9 @@ supplies UTC timestamps; equivalent normalized edits preserve the last update.
 New products have a transient ID of zero.
 
 The API startup registers controllers, Problem Details and health checks.
-The API registers the Infrastructure context without connecting or migrating
-at startup. Product endpoints, use cases and Angular are not implemented.
+It composes scoped Application commands and queries with the SQL Server
+repository and system clock without connecting or migrating at startup.
+Product endpoints and Angular are not implemented.
 
 ## SQL Server development environment
 
@@ -74,10 +82,26 @@ The EF model check passed both with the optional local helper and with
 `ConnectionStrings__DefaultConnection` alone. This checks model consistency,
 not database connectivity.
 
+## Sprint 3 repository verification
+
+[Repository tests](../tests/ProductManagement.IntegrationTests/Persistence/ProductRepositoryTests.cs)
+used independent contexts against disposable SQL Server databases. From 10
+units, 20 competing decrements applied 10 and rejected 10, leaving zero.
+From 10, all 100 additions succeeded, leaving 110. From three below the
+integer limit, 3 of 12 additions succeeded and 9 overflowed without mutation.
+Successful responses had distinct versions and matched every committed
+balance. A racing edit did not overwrite stock. An injected read-back failure
+rolled back the adjustment. Literal substring matching remained case-insensitive
+on a case-sensitive column.
+
+Docker events confirmed startup and removal of Ryuk and the test server.
+Read-only checks before and after validation matched: initial migration,
+eight products (100000–100007), identical SHA-256 of all ordered product rows
+including versions, and sequence value 100007.
+
 ## Remaining verification
 
-A rowversion check does not implement atomic stock operations (ZEISS-012,
-ZEISS-019). Context-level concurrency does not prove distributed HTTP
-uniqueness (ZEISS-018). Safe HTTP error translation, a dedicated migration
+Repository tests do not establish distributed HTTP identifier uniqueness
+or stock behavior (ZEISS-018/019). Safe HTTP error translation, a dedicated migration
 runner and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).
