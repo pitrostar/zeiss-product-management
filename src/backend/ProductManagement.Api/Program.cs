@@ -1,10 +1,14 @@
+using System.Text.Json.Serialization;
 using ProductManagement.Api;
 using ProductManagement.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Register application services.
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict)
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ApiErrors.InvalidModel);
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddProductUseCases();
