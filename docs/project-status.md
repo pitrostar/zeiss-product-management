@@ -2,14 +2,15 @@
 
 Last reviewed: 2026-12-17
 
-- **Current milestone:** Sprint 1 complete and approved.
+- **Current milestone:** Sprint 2 in progress.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
 - **Completed in Sprint 1:** ZEISS-003 [requirements and acceptance criteria](requirements.md),
   ZEISS-004 [Product entity](../src/backend/ProductManagement.Domain/Products/Product.cs)
   and ZEISS-005 [business rules and unit tests](../tests/ProductManagement.Domain.UnitTests/Products/ProductTests.cs).
-- **Next planned:** ZEISS-006 SQL Server development environment (not started).
+- **ZEISS-006:** [Local SQL Server setup](../README.md#local-sql-server-zeiss-006)
+  verified and approved.
 
 ## Verified build and tests
 
@@ -29,8 +30,17 @@ supplies UTC timestamps; equivalent normalized edits preserve the last update.
 New products have a transient ID of zero.
 
 The API startup registers controllers, Problem Details and health checks.
-There are no product endpoints, application use cases, database configuration
+There are no product endpoints, application use cases, application database configuration
 or Angular application.
+
+## SQL Server development environment
+
+Compose validation passed for the default and an alternate port and rejected
+an empty password. The verified digest in [compose.yaml](../compose.yaml) pulled successfully.
+SQL Server 2025 Enterprise Developer Edition reported RTM-CU11-GDR
+(17.0.5075.4) on Linux x64, Ubuntu 24.04.5 LTS. Compose created the network
+and persistent volume, published only 127.0.0.1:1433 and reported the
+container healthy. The SQLCMD query `SELECT 1` succeeded.
 
 ## Remaining verification
 
