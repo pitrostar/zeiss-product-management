@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-17
 
-- **Current milestone:** Sprint 2 in progress.
+- **Current milestone:** Sprint 2 complete and approved.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
@@ -11,15 +11,22 @@ Last reviewed: 2026-12-17
   and ZEISS-005 [business rules and unit tests](../tests/ProductManagement.Domain.UnitTests/Products/ProductTests.cs).
 - **ZEISS-006:** [Local SQL Server setup](../README.md#local-sql-server-zeiss-006)
   verified and approved.
+- **Completed in Sprint 2:** ZEISS-007 EF Core persistence, ZEISS-008
+  [sequence-backed identifiers](adr/002-product-id-generation.md) and ZEISS-009
+  initial migration with eight assessment products.
+- **Next planned:** ZEISS-010 Application contracts and abstractions, then
+  ZEISS-011 product CRUD use cases.
 
 ## Verified build and tests
 
-With SDK 10.0.116, restore succeeded and all seven projects built before and
-after formatting with zero warnings and zero errors. All 38 xUnit v3 Domain
-test cases and the single integration test passed, with no failures or skips.
-The integration test verified HTTP 200 from `GET /health` in the test host.
-Formatting verification and `git diff --check` passed. The Application unit test
-project remains empty.
+- **Developer verification:** All 16 integration cases passed in 21.6 seconds
+  with no failures or skips. The local EF migration listing succeeded, and
+  VS Code retrieved all eight seeded products.
+- **Agent verification:** With SDK 10.0.116, local tool and package restore
+  succeeded and all seven projects built with zero warnings and errors.
+  All 54 cases passed (38 Domain, 16 integration; no failures or skips).
+  Formatting verification and `git diff --check` passed. The Application
+  unit test project remains empty.
 
 ## Implemented functionality
 
@@ -30,8 +37,8 @@ supplies UTC timestamps; equivalent normalized edits preserve the last update.
 New products have a transient ID of zero.
 
 The API startup registers controllers, Problem Details and health checks.
-There are no product endpoints, application use cases, application database configuration
-or Angular application.
+The API registers the Infrastructure context without connecting or migrating
+at startup. Product endpoints, use cases and Angular are not implemented.
 
 ## SQL Server development environment
 
@@ -42,11 +49,35 @@ SQL Server 2025 Enterprise Developer Edition reported RTM-CU11-GDR
 and persistent volume, published only 127.0.0.1:1433 and reported the
 container healthy. The SQLCMD query `SELECT 1` succeeded.
 
+## Persistence verification
+
+EF Core 10.0.16 created the previously absent `ProductManagementDb`. History
+records `20261217200459_InitialCreate`; repeated updates applied no migrations.
+The eight expected names, prices and balances were present with unique IDs
+100000–100007. SQL metadata confirmed a non-identity ID, a non-cycling
+sequence at 100007, three trusted checks, a primary key and a stock index.
+EF reported no pending model changes.
+
+Testcontainers ran the pinned SQL Server image separately. Tests verified
+fresh migrations, no reseeding after deletion, price precision, invalid
+writes, 16 independent concurrent inserts, rowversion refresh and stale
+update rejection. Only an isolated test sequence was advanced to 999999;
+the next insert failed with SQL error 11728 without adding a row.
+
+The developer resolved the VM's outbound UFW restrictions with scoped
+exceptions, leaving UFW enabled. The standard Testcontainers workflow now
+works without relays or host overrides. Docker events confirmed that Ryuk
+started and both temporary containers were removed. The agent also verified
+the migration history through the published SQL Server port.
+
+The EF model check passed both with the optional local helper and with
+`ConnectionStrings__DefaultConnection` alone. This checks model consistency,
+not database connectivity.
+
 ## Remaining verification
 
-The [requirements](requirements.md) separate assessment obligations from
-project choices, including the proposed HTTP contracts. Database-generated
-IDs, exhaustion handling and concurrent writes (D-06 through D-08) still need
-implementation and tests against shared SQL Server. Domain tests do not prove
-distributed uniqueness or protection against lost updates. See the
-[roadmap](implementation-plan.md) for later work.
+A rowversion check does not implement atomic stock operations (ZEISS-012,
+ZEISS-019). Context-level concurrency does not prove distributed HTTP
+uniqueness (ZEISS-018). Safe HTTP error translation, a dedicated migration
+runner and full-stack Compose startup remain planned. See the
+[requirements](requirements.md) and [roadmap](implementation-plan.md).

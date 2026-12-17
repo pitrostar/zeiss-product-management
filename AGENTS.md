@@ -50,7 +50,7 @@ for a demonstrated need.
   never on `PackageReference`. Do not suppress warnings, analyzers or security
   checks to pass a build.
 
-## Persistence rules (planned)
+## Persistence rules
 
 Use EF Core Code First migrations and SQL Server constraints. Guarantee
 distributed ID uniqueness in the database, never with static counters,
@@ -109,19 +109,24 @@ before changing global machine configuration.
 
 ## Validation commands
 
-Run from the repository root:
+Run from the repository root. Full integration tests require local Docker
+for a disposable SQL Server, not a running Compose stack. The model check uses
+the local Compose settings described in [README](README.md) (or use plain
+`dotnet ef` with an external connection string).
 
 ```sh
+dotnet tool restore
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
 dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
 dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
+python3 scripts/local-db.py ef migrations has-pending-model-changes --project src/backend/ProductManagement.Infrastructure --startup-project src/backend/ProductManagement.Api --no-build
 git diff --check
-git status --short
+git status --short --untracked-files=all
 ```
 
-Expand validation as Application, database integration and frontend
+Expand validation as Application and frontend
 tests land. Only report success for commands actually run and completed successfully.
 
 ## Definition of done

@@ -1,7 +1,8 @@
 # Product Management
 
 A product and inventory management assessment for Carl Zeiss Vision International.
-The backend currently includes a product domain model and an ASP.NET Core health endpoint.
+The .NET 10 backend includes a product domain model, SQL Server persistence
+and an ASP.NET Core health endpoint.
 
 ## What works today
 
@@ -9,20 +10,25 @@ The backend currently includes a product domain model and an ASP.NET Core health
   probe a database.
 - [Product](src/backend/ProductManagement.Domain/Products/Product.cs) validates
   creation, detail edits and stock adjustments in memory. It does not allocate
-  IDs or persist changes.
+  IDs or persist changes. [Infrastructure](src/backend/ProductManagement.Infrastructure/Persistence)
+  maps products with EF Core, including generated IDs and a shadow rowversion.
 - xUnit v3 tests cover domain rules and exercise the health endpoint through
-  the ASP.NET Core test host. The Application unit test project is still empty.
+  the ASP.NET Core test host. Integration tests also exercise real SQL Server.
+  The Application unit test project is still empty.
 
 ## Build and test
 
 Use the .NET 10 SDK selected by [global.json](global.json) (10.0.116 or a
 compatible later patch in the same feature band). Initial restore needs access
-to the NuGet packages. The current build and tests do not require Node.js,
-Docker or SQL Server.
+to NuGet. Use local Docker Engine on Linux x86-64 for the full integration
+suite. It pulls a pinned SQL Server Developer image (Microsoft EULA applies)
+and Testcontainers Ryuk. No Node.js, global EF tool or Compose database is
+needed for the tests.
 
 From the repository root:
 
 ```sh
+dotnet tool restore
 dotnet restore ProductManagement.slnx
 dotnet build ProductManagement.slnx --no-restore
 dotnet test tests/ProductManagement.Domain.UnitTests --no-build --no-restore
@@ -30,10 +36,13 @@ dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 ```
 
-To try the API, start it locally and open <http://localhost:5050/health>:
+The SQL fixture shares one disposable SQL Server container across cases, with
+a separate database per case. It never uses the application connection string.
+Docker must be reachable and its published ports must accept connections.
+Without Docker, run the Domain tests and select only the health smoke test:
 
 ```sh
-dotnet run --project src/backend/ProductManagement.Api --no-build --no-launch-profile -- --urls http://localhost:5050
+dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore --filter FullyQualifiedName~HealthEndpointTests
 ```
 
 ## Local SQL Server (ZEISS-006)
@@ -93,7 +102,7 @@ In Microsoft's **SQL Server (mssql)** extension, add a connection to
 user `sa`, and database `master`. Enter the local password when prompted.
 Keep encryption enabled and trust the self-signed server certificate for
 this local connection only. Run `SELECT 1;` to check the published port.
-Later EF Core migrations will create the application database and schema;
+Use the EF commands below to create the application database and schema;
 do not create them manually.
 
 ### Stop and retain data
@@ -107,15 +116,67 @@ with the same `up` command. The restart policy respects a manual stop.
 **Data loss:** `docker compose down -v` deletes the named volume and all
 databases stored in it. Do not use it for routine shutdown.
 
+## Initialize the database and run the API
+
+After building and starting SQL Server, run these commands from the root.
+The [local helper](scripts/local-db.py) requires Python 3 and Docker Compose
+(tested with v5.8.1). It captures Compose JSON privately, restores literal
+dollar signs and passes the password and published port only in the child
+environment. It never sources `.env`. Infrastructure uses
+`SqlConnectionStringBuilder` for `127.0.0.1,<port>` and `ProductManagementDb`.
+The helper deliberately selects local mode even if an external connection
+is configured. Local `sa` and self-signed certificate trust are for development only.
+
+```sh
+infra=src/backend/ProductManagement.Infrastructure
+api=src/backend/ProductManagement.Api
+python3 scripts/local-db.py ef migrations script --project "$infra" --startup-project "$api"
+python3 scripts/local-db.py ef database update --project "$infra" --startup-project "$api"
+python3 scripts/local-db.py ef migrations list --project "$infra" --startup-project "$api"
+python3 scripts/local-db.py ef migrations has-pending-model-changes --project "$infra" --startup-project "$api"
+python3 scripts/local-db.py run --project "$api" --no-build --no-launch-profile -- --urls http://localhost:5050
+```
+
+Open <http://localhost:5050/health>. This is a liveness check, not a SQL
+probe. The API requires configuration but never migrates on startup. If
+SQLCMD works inside the container but the host connection times out before
+login, check Docker bridge and published-port connectivity, not the volume.
+
+For an externally configured server, supply `ConnectionStrings__DefaultConnection`
+through the environment (or `ConnectionStrings:DefaultConnection` through a
+secure configuration provider). Run the commands with `dotnet` in place of
+`python3 scripts/local-db.py`. Target `ProductManagementDb` on the host's
+loopback port, or `sqlserver,1433` from a future Compose service. Keep secrets
+out of command arguments and source control.
+
+The [initial migration](src/backend/ProductManagement.Infrastructure/Persistence/Migrations/20261217200459_InitialCreate.cs)
+is for development and assessment databases only, **not production**. It creates
+the schema and eight fictional optical products with fixed UTC timestamps,
+including a zero-stock objective. Migration history prevents repeat inserts
+or recreation of deleted samples. Do not generate a new migration to set up
+a checkout. For a subsequent model change, use the same shell variables:
+
+```sh
+python3 scripts/local-db.py ef migrations add DescribeChange --output-dir Persistence/Migrations --project "$infra" --startup-project "$api"
+```
+
+Review the generated code and SQL before applying. Rolling back the initial
+migration drops the products table and sequence; back up data before any
+destructive operation. Never restart the development sequence.
+
 ## Architecture and planned work
 
-The C# 14 solution follows [ADR-001: Pragmatic Clean Architecture](docs/adr/001-clean-architecture.md).
-Domain holds product business rules, Application will coordinate use cases, and
-Infrastructure will supply persistence. The API composes these layers.
+The C# 14 solution follows [ADR-001](docs/adr/001-clean-architecture.md).
+The API composes Infrastructure and Application; Domain has no EF reference.
+[ADR-002](docs/adr/002-product-id-generation.md) describes the non-cycling
+100000–999999 sequence shared by writers. Gaps are normal. The primary key
+enforces uniqueness; a single additional index on Stock supports selective
+range queries. It adds write cost on stock changes. A conventional name
+index would not generally accelerate arbitrary substring matches.
 
-The [product API routes](docs/requirements.md) are planned, not exposed. EF Core
-with SQL Server, an Angular 22/TypeScript client and full-stack Docker setup
-are not yet available.
+The [product routes](docs/requirements.md), application use cases, atomic
+stock adjustments, independent HTTP-host verification, Angular client,
+full-stack Compose startup and dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),
 [implementation plan](docs/implementation-plan.md) and
