@@ -1,8 +1,10 @@
 # Project status
 
-Last reviewed: 2026-12-17
+Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 4 complete. Next: distributed HTTP verification.
+- **Current milestone:** Sprint 5 complete and approved.
+  ZEISS-018 covers distributed identifiers and ZEISS-019 covers stock concurrency.
+  Next: ZEISS-020 Angular application foundation.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
@@ -22,6 +24,11 @@ Last reviewed: 2026-12-17
 
 ## Verified build and tests
 
+- **Sprint 5 agent verification:** SDK 10.0.116 restored tools and packages.
+  Both builds passed with zero warnings and errors. All 107 tests passed
+  (38 Domain, 25 Application, 44 integration; no failures or skips).
+  Formatting verification, EF model consistency and `git diff --check` passed.
+  No migrations changed. The six distributed suite cases passed again separately.
 - **Sprint 4 agent verification:** SDK 10.0.116 restored tools and packages.
   All seven projects built with zero warnings and errors. All 101 tests
   passed (38 Domain, 25 Application, 38 integration; none failed or skipped).
@@ -121,9 +128,38 @@ Swagger UI and the nine-operation document. The development migration, eight
 products, ordered row digest and sequence value 100007 matched the pre-test
 snapshot. Docker events confirmed cleanup of the test SQL Server and Ryuk.
 
+## Sprint 5 independent-process verification
+
+The [distributed suite](../tests/ProductManagement.IntegrationTests/Products/DistributedHttpTests.cs)
+used two Production Kestrel processes per concurrency case. Both had to read
+the same unique marker from a fresh, migrated SQL Server database before
+writes. For example, the repeat creation run used PIDs 20307 and 20335 on
+loopback ports 39789 and 33661. See [test workflow](../README.md#what-the-tests-verify).
+
+- All 100 creates returned 201, usable Locations and distinct six-digit IDs.
+  Cross-host reads and the full persisted ID/name set matched.
+- Of 20 decrements from 10, ten succeeded and ten returned 409
+  `insufficient_stock`, leaving zero. All 100 additions from 10 succeeded,
+  leaving 110. Three of 12 additions near the limit succeeded; nine returned
+  409 `stock_overflow`, leaving 2147483647. Every committed balance and
+  distinct refreshed version was accounted for.
+- After a stock change on the other host, a stale edit returned 409
+  `concurrency_conflict` without changing details. The refreshed edit
+  succeeded and preserved stock at 11.
+- An unmarked database failed startup verification. The regression test
+  confirmed process exit after disposal. All 11 repeat PIDs were gone.
+  Docker events confirmed removal of both test servers and both Ryuk instances.
+
+**Development database:** Before and after the resumed validation, the
+migration, eight seeds (100000–100007) and ordered row SHA-256 matched
+Sprint 4. The cached sequence was already at 100049 before this run and
+remained there, not at the earlier 100007. SQL Server had restarted between
+checks. A cache gap is possible under [ADR-002](adr/002-product-id-generation.md);
+the cause was not established. No sequence reset was performed.
+
 ## Remaining verification
 
-Single-host tests do not establish distributed HTTP identifier uniqueness
-or stock behavior (ZEISS-018/019). A dedicated migration runner, Angular
+These checks assume one shared database and do not establish exactly-once
+delivery after ambiguous failures. Angular, a dedicated migration runner
 and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).

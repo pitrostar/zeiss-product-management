@@ -13,10 +13,8 @@ full-stack Docker execution are not yet implemented.
   creation, detail edits and stock adjustments in memory. It does not allocate
   IDs or persist changes. [Infrastructure](src/backend/ProductManagement.Infrastructure/Persistence)
   maps products with EF Core, including generated IDs and a shadow rowversion.
-- xUnit v3 tests cover domain rules and exercise the health endpoint through
-  the ASP.NET Core test host. Integration tests also exercise real SQL Server.
-  Application tests use a controlled repository and clock. SQL tests cover
-  generated IDs, optimistic edits and competing inventory adjustments.
+- Integration tests exercise all nine routes and verify ID allocation and
+  stock changes through two independent API processes sharing SQL Server.
 
 ## REST API
 
@@ -143,12 +141,51 @@ dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore
 dotnet format ProductManagement.slnx --verify-no-changes --no-restore
 ```
 
-The SQL fixture shares one disposable SQL Server container across cases, with
-a separate database per case. It never uses the application connection string.
-[HTTP tests](tests/ProductManagement.IntegrationTests/Products) use
-WebApplicationFactory, migrate fresh test databases and verify the host
-targets the isolated database before any mutation. Run the integration
-command above for all routes, error contracts, health and OpenAPI checks.
+### What the tests verify
+
+- Domain unit tests check product invariants, boundary values and unchanged
+  state after rejection, without HTTP or persistence.
+- Application unit tests use a controlled repository and clock to check
+  orchestration, validation, cancellation and failure propagation.
+- SQL Server integration tests exercise EF migrations, constraints, sequence
+  exhaustion, rollback and competing writes through independent contexts.
+- Single-host HTTP tests use WebApplicationFactory to check routing, binding,
+  serialization, persistence, error handling, health and OpenAPI contracts.
+- [Distributed HTTP tests](tests/ProductManagement.IntegrationTests/Products/DistributedHttpTests.cs)
+  exercise the built API over TCP, not two clients of one test host.
+
+The SQL fixture uses a disposable Testcontainers server with a fresh database
+per case. Keep Ryuk enabled. No manual API startup is needed. To repeat only
+the cross-process cases and see PIDs, addresses and database names:
+
+```sh
+dotnet test tests/ProductManagement.IntegrationTests --no-build --no-restore --filter FullyQualifiedName~DistributedHttpTests --logger 'console;verbosity=detailed'
+```
+
+Each two-host case migrates a fresh database once, marks one seed with its
+database name, then starts two Production Kestrel processes on OS-assigned
+IPv4 loopback ports. Each process has its own service provider and request
+contexts. The launcher uses an empty content root, clears inherited settings
+(including LocalSql) and sets the fixture connection string in the child
+environment. Each host has 45 seconds to bind, pass the health check and
+read the marker. Neither host receives HTTP writes until both are ready.
+A separate test checks that an unmarked database causes startup to fail
+and that disposal terminates the rejected process. Cleanup has its own
+10-second timeout per process, independent of test cancellation. Both
+hosts are disposed before the SQL fixture.
+
+Each batch releases up to 20 requests together, split evenly across hosts.
+The creation case checks 100 distinct six-digit IDs and Locations, reads
+each product through the other host and compares the full ID/name set with
+SQL. Stock cases compare accepted balances, refreshed versions and rejection
+codes with final persisted stock. A separate edit case checks that a stock
+change invalidates a version read through the other host.
+
+These results assume one shared database. Separate database copies do not
+coordinate. Neither ID order nor request completion order implies commit
+order. A lost response can conceal a committed write: the API does not
+guarantee exactly-once delivery or make a blind stock retry safe.
+
 Docker must be reachable and its published ports must accept connections.
 Without Docker, run both unit suites and select only the health smoke test:
 
@@ -280,13 +317,14 @@ destructive operation. Never restart the development sequence.
 The C# 14 solution follows [ADR-001](docs/adr/001-clean-architecture.md).
 The API composes Infrastructure and Application; Domain has no EF reference.
 [ADR-002](docs/adr/002-product-id-generation.md) describes the non-cycling
-100000–999999 sequence shared by writers. Gaps are normal. The primary key
+100000–999999 sequence shared by writers. Its 900,000 allocations include
+the seeds. Gaps consume capacity and deletion does not free IDs. The primary key
 enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-Independent multi-host HTTP verification of IDs and inventory, Angular client,
-full-stack Compose startup and dedicated migration runner remain planned.
+The next milestone is the Angular application foundation (ZEISS-020).
+Full-stack Compose startup and a dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),
 [implementation plan](docs/implementation-plan.md) and

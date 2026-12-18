@@ -111,8 +111,11 @@ before changing global machine configuration.
 
 Run from the repository root. Full integration tests require local Docker
 for a disposable SQL Server, not a running Compose stack. The integration
-suite includes product HTTP and OpenAPI contracts. Keep write tests on
-isolated databases; use only read-only requests for development smoke checks.
+suite covers HTTP and OpenAPI contracts and automatically starts two
+loopback Kestrel processes for concurrency tests. Keep Ryuk enabled.
+See [test scopes and repeat command](README.md#what-the-tests-verify).
+Keep write tests on isolated databases; use only read-only requests for
+development smoke checks.
 The model check uses the local Compose settings described in [README](README.md) (or use plain
 `dotnet ef` with an external connection string).
 
