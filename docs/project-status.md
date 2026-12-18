@@ -2,7 +2,8 @@
 
 Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 7 complete and approved (ZEISS-022–026).
+- **Current milestone:** Sprint 8 complete and approved (ZEISS-027–028).
+  Sprint 7 is integrated (ZEISS-022–026).
   Sprint 6 (ZEISS-020 and ZEISS-021) is integrated.
 - **Sprint 5 complete and approved:**
   ZEISS-018 covers distributed identifiers and ZEISS-019 covers stock concurrency.
@@ -195,9 +196,35 @@ decisions](../README.md#angular-client).
 - Still verify with assistive technology and exercise real API workflows,
   concurrent edits and stock recovery against an isolated database in E2E.
 
+## Sprint 8 validation
+
+- Clean baseline: main and worktree at e66c753 (23 commits); 29 frontend
+  tests passed before edits. Backend rerun: 38 Domain, 25 Application and
+  44 integration tests passed (107 total).
+- ZEISS-027: 34 frontend cases passed after adding failed post-delete refresh,
+  repeated version conflict and exact draft price checks, plus uncertain
+  decrement recovery after 408, 503 and malformed success responses. A
+  missing, invalid or wrong-product balance no longer confirms a stock write.
+  npm ci, production build, ESLint and Prettier passed.
+- ZEISS-028: [setup and repeat command](../README.md#chromium-end-to-end-tests).
+  Playwright 1.66.1, Chromium, Angular CLI, Kestrel and disposable migrated
+  SQL Server. Unique marker verified directly and through the temporary proxy;
+  no development settings passed to Kestrel. All four scenarios passed twice
+  (8/8) after disabling live reload, which interrupted an initial run during
+  source edits. Covers all nine operations, inclusive and combined searches,
+  global totals, exact cents after reload, stale edit reconciliation, competing
+  decrement, cancellation, deletion and API read-back.
+- Final fresh run: 4/4 passed. No test processes or containers remained.
+  Read-only hashes of development product rows and sequence state matched
+  before and after the browser runs.
+- Checked named controls, Enter, Tab, Escape, dialog focus and restoration,
+  linked validation feedback and 375 × 740 layout. No assistive technology,
+  other engines, physical devices or formal WCAG audit. Transport ambiguity
+  is mocked. Docker may publish the Ryuk cleanup helper beyond loopback.
+
 ## Remaining verification
 
 These checks assume one shared database and do not establish exactly-once
-delivery after ambiguous failures. Automated end-to-end journeys, a dedicated migration runner
+delivery after ambiguous failures. A dedicated migration runner
 and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).

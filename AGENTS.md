@@ -142,8 +142,17 @@ git status --short --untracked-files=all
 ```
 
 From `src/frontend`, run `npm ci`, `npm run build`, `npm run lint`,
-`npm run format:check` and `npm test -- --watch=false`. See
-[Sprint 7 validation](docs/project-status.md#sprint-7-validation) for results.
+`npm run format:check` and `npm test -- --watch=false`. For
+[Chromium E2E](README.md#chromium-end-to-end-tests), install the matching
+browser with `npx playwright install chromium --only-shell`, then use
+`npm run test:e2e` or append `-- --repeat-each=2`. Keep port 14200 free.
+Use local Docker with Ryuk enabled; never substitute development URLs or
+credentials. Preserve the disposable migrated SQL fixture, clean API
+environment and marker checks through both Kestrel and the Angular proxy.
+[Sprint 8 validation](docs/project-status.md#sprint-8-validation): 107 backend,
+34 frontend and four Chromium cases passed; Chromium repeat passed 8/8.
+Keep ambiguous stock outcomes mocked; keyboard and viewport checks are not
+a formal accessibility audit.
 Only report success for commands actually run and completed successfully.
 
 ## Definition of done

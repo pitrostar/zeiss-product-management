@@ -70,7 +70,40 @@ npm run format:check
 npm test -- --watch=false
 ```
 
-See [Sprint 7 results](docs/project-status.md#sprint-7-validation).
+## Chromium end-to-end tests
+
+Use the [backend test prerequisites](#build-and-test), Node and npm versions
+above, Chromium system libraries and a free loopback port 14200. No Compose,
+development credentials or running application are needed. From the repository root:
+
+```sh
+cd src/frontend
+npm ci
+npx playwright install chromium --only-shell
+npm run test:e2e
+npm run test:e2e -- --repeat-each=2
+```
+
+The [runner](tests/Browser/Runner.cs) reuses the integration SQL Server
+fixture, applies EF migrations (including eight seeds) to a unique database
+and marks product 100000 with the database name. Kestrel starts in an empty
+directory with a cleared environment and only the disposable connection,
+not LocalSql. Both SQL and Kestrel use ephemeral loopback ports. Playwright
+starts Angular on 127.0.0.1:14200 with a temporary proxy, never reusing
+a running server. A direct API probe, proxied GET and rendered marker must
+agree before writes. One worker runs the journeys; the edit test deletes
+its record and the stock race restores the seed balance. The entire database
+is discarded after each invocation, even on test failure.
+
+Keep Testcontainers Ryuk enabled. Unlike the application and SQL listeners,
+the cleanup helper follows Docker's default port publishing policy, which
+can bind all interfaces. Use a trusted local Docker host. The runner limits
+execution to eight minutes after build. No credentials go into the proxy.
+
+[Sprint 8 validation](docs/project-status.md#sprint-8-validation): 107 backend,
+34 frontend and four Chromium tests passed, including a double browser run.
+Mobile and keyboard checks are targeted, not a WCAG audit. Ambiguous stock
+transport failures use mocked HTTP, not network fault injection.
 
 ## REST API
 
@@ -379,7 +412,6 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-Automated end-to-end browser journeys remain planned.
 Full-stack Compose startup and a dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),
