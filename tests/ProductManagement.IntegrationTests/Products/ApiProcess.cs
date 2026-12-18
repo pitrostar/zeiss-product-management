@@ -4,7 +4,7 @@ using ProductManagement.Application.Products;
 
 namespace ProductManagement.IntegrationTests.Products;
 
-internal sealed class ApiProcess : IAsyncDisposable
+public sealed class ApiProcess : IAsyncDisposable
 {
     // Exclude appsettings files as well as environment overrides (LocalSql takes precedence).
     private readonly DirectoryInfo _root = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, Path.GetRandomFileName()));

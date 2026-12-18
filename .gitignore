@@ -490,3 +490,4 @@ secrets.json
 .agents/
 .claude/
 .mcp.json
+/src/frontend/test-results/
