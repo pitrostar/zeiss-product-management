@@ -2,7 +2,9 @@
 
 Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 9 (ZEISS-029–030) complete and approved.
+- **Current milestone:** ZEISS-031 and ZEISS-032 approved, including the price correction.
+  [v1.0.0](release-notes.md) awaits explicit developer approval.
+- Sprint 9 (ZEISS-029–030) complete and approved.
   [ADR-004](adr/004-full-stack-compose.md) records the accepted
   [Compose](../compose.yaml) topology. The [GitHub Actions workflow](../.github/workflows/ci.yml)
   has been validated locally, not on GitHub.
@@ -254,10 +256,46 @@ decisions](../README.md#angular-client).
   Playwright container on the disposable bridge instead. No firewall changes.
 - actionlint 1.7.9 passed. The workflow has not been run on GitHub.
 
+## Sprint 10 validation
+
+Reviewed main at d745d19 (29 commits, four accepted ADRs). ZEISS-031
+consolidates setup and links each A requirement to evidence. ZEISS-032
+found one material defect: decimal binding accepted 1e-40 on POST (201)
+and an amount just above 1 on PUT (204), losing nonzero digits. Both HTTP
+cases failed before the fix. Request binding now compares the original JSON
+number with the decimal value. Both return 400 without changing stored data.
+
+- Tool and solution restore passed. Build: zero warnings or errors. Formatting
+  and EF model checks passed. All 108 tests passed (38 Domain, 25 Application,
+  45 integration), including multi-host races. POST and PUT round-tripped
+  zero, 1.2300, 123e-2 and the maximum 9999999999999999.99 through SQL.
+- npm ci reported zero vulnerabilities, a transitive deprecation and install
+  script warnings. Production build, ESLint, Prettier, 34 unit tests and four
+  isolated Chromium journeys passed. Chromium passed again after the fix.
+- Local actionlint 1.7.9 and Git whitespace checks passed. No tracked local
+  environment file, credentials, private keys, generated output or test logs
+  found. All 29 existing commit subjects follow Conventional Commits.
+
+### Ubuntu host and disposable Compose evidence
+
+The developer restored connectivity on the Ubuntu VM by updating its
+bridge-specific UFW rule and recreating the SQL Server container to restore
+the missing service DNS alias. This required no application change and is
+not an installation step. Read-only checks during review confirmed the
+running development stack: SQL Server, API and frontend healthy, migration
+exit 0, HTTP 200 on /health, /ready, /api/products and Nginx /products,
+and eight products. This stack predates the price fix.
+
+Two separate smoke runs built the revised images in unique disposable
+projects. Both reached healthy services and migration exit 0 but did not
+complete the host HTTP checks. The retry timed out before the seed check
+completed. The development bridge result does not establish access to a
+new bridge. No firewall or development database changes were made.
+Persistence, outage and migration-failure evidence above is from Sprint 9,
+not a new pass.
+
 ## Remaining verification
 
-Confirm published HTTP access on a host with working Docker bridge
-connectivity and review an actual CI run when available. The concurrency
-checks assume one shared database and do not establish exactly-once
-delivery after ambiguous failures. See the [requirements](requirements.md)
-and [roadmap](implementation-plan.md).
+Repeat the disposable smoke on a host with published-port access to new
+bridges. GitHub Actions has not run remotely. ZEISS-033 is pending developer
+approval; no release has been tagged or published.

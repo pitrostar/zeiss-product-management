@@ -2,7 +2,7 @@
 
 The [mandatory requirements](requirements.md#mandatory-assessment-requirements)
 are A-01 through A-17. Complete means implemented, not independently certified.
-See [validation results and limits](project-status.md).
+See [validation results and limits](project-status.md#sprint-10-validation).
 
 All nine routes start at `/api/products` in [ProductsController](../src/backend/ProductManagement.Api/Products/ProductsController.cs).
 Commands and queries below refer to [ProductCommands and ProductQueries](../src/backend/ProductManagement.Application/Products);

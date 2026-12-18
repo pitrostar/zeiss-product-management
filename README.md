@@ -175,5 +175,5 @@ the repository root. It creates and removes its own Compose project and volume.
 - Browser coverage is Chromium only. Keyboard and mobile viewport tests do
   not replace assistive technology testing or a formal accessibility audit.
 
-See [assessment compliance](docs/assessment-compliance.md) and [verification
-history](docs/project-status.md).
+See [assessment compliance](docs/assessment-compliance.md), [verification
+history](docs/project-status.md) and [draft release notes](docs/release-notes.md).
