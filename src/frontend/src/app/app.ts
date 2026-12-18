@@ -8,13 +8,13 @@ import { RouterOutlet } from '@angular/router';
     <main><router-outlet /></main>`,
   styles: `
     header {
-      background: var(--mat-sys-primary);
+      background: #103766;
       color: var(--mat-sys-on-primary);
-      padding: 1rem max(5%, (100% - 60rem)/2);
+      padding: 1rem max(4%, (100% - 72rem)/2);
       font-weight: 600;
     }
     main {
-      width: min(90%, 60rem);
+      width: min(92%, 72rem);
       margin: 2rem auto;
     }
   `,

@@ -1,0 +1,143 @@
+<h2 mat-dialog-title>{{ action }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content>
+    @if (loading()) {
+      <p role="status">Loading product…</p>
+    }
+    @if (current(); as p) {
+      <p>
+        <strong>{{ p.name }}</strong> · #{{ p.id }}
+      </p>
+      @if (details || comparing()) {
+        <div class="snapshot">
+          @if (comparing()) {
+            <strong>Latest server values</strong><br />
+          }
+          {{ p.description || 'No description' }}<br />€{{ p.price }} · {{ p.stock }} units
+        </div>
+        @if (details) {
+          <p>
+            Created: {{ p.createdAtUtc | date: 'medium' : 'UTC' }} UTC<br />Updated:
+            {{ p.updatedAtUtc ? (p.updatedAtUtc | date: 'medium' : 'UTC') + ' UTC' : 'Never' }}
+          </p>
+        } @else {
+          <p>Your draft is below. Reconcile any differences before saving.</p>
+          <label
+            ><input type="checkbox" [checked]="reviewed()" (change)="reviewed.set(!reviewed())" /> I
+            reviewed the latest values</label
+          >
+        }
+      }
+      @if (deleting) {
+        <p>Permanently delete this product and its {{ p.stock }} units? This cannot be undone.</p>
+      }
+      @if (adjusting) {
+        <p>Current stock: {{ p.stock }} units</p>
+        <mat-form-field subscriptSizing="dynamic"
+          ><mat-label>Quantity</mat-label
+          ><input
+            matInput
+            [readonly]="store.mutating()"
+            inputmode="numeric"
+            formControlName="quantity"
+            required
+          />
+          <mat-error>{{
+            fields.quantity.getError('server') || 'Enter 1 to 2147483647 whole units.'
+          }}</mat-error></mat-form-field
+        >
+        <p role="status">
+          Projected stock:
+          {{
+            fields.quantity.invalid
+              ? '—'
+              : balance < 0
+                ? 'Insufficient stock'
+                : balance > limit
+                  ? 'Stock limit exceeded'
+                  : balance + ' units'
+          }}
+        </p>
+        <small>The server checks the latest balance when you submit.</small>
+      }
+    }
+    @if (creating || (editing && current())) {
+      <mat-form-field subscriptSizing="dynamic"
+        ><mat-label>Name</mat-label
+        ><input matInput [readonly]="store.mutating()" formControlName="name" required />
+        <mat-error>{{
+          fields.name.getError('server') || 'Enter 1–150 characters.'
+        }}</mat-error></mat-form-field
+      >
+      <mat-form-field subscriptSizing="dynamic"
+        ><mat-label>Description</mat-label
+        ><textarea
+          matInput
+          [readonly]="store.mutating()"
+          rows="3"
+          formControlName="description"
+        ></textarea>
+        <mat-error>{{
+          fields.description.getError('server') || 'Maximum 1000 characters.'
+        }}</mat-error></mat-form-field
+      >
+      <mat-form-field subscriptSizing="dynamic"
+        ><mat-label>Price (EUR)</mat-label
+        ><input
+          matInput
+          [readonly]="store.mutating()"
+          type="text"
+          inputmode="decimal"
+          formControlName="price"
+          required
+        />
+        <mat-error>{{
+          fields.price.getError('server') ||
+            'Enter 0 to 9999999999999999.99 in whole cents, e.g. 12.50.'
+        }}</mat-error></mat-form-field
+      >
+      @if (creating) {
+        <mat-form-field subscriptSizing="dynamic"
+          ><mat-label>Initial stock</mat-label
+          ><input
+            matInput
+            [readonly]="store.mutating()"
+            inputmode="numeric"
+            formControlName="stock"
+            required
+          />
+          <mat-error>{{
+            fields.stock.getError('server') || 'Enter 0 to 2147483647 whole units.'
+          }}</mat-error></mat-form-field
+        >
+      }
+    }
+    @if (message()) {
+      <p role="alert">{{ message() }}</p>
+    }
+    @if (store.mutating()) {
+      <p role="status">Saving…</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button matButton type="button" mat-dialog-close [disabled]="store.mutating()">
+      {{ details || missing() ? 'Close' : 'Cancel' }}
+    </button>
+    @if (!missing()) {
+      @if (reloadRequired()) {
+        <button matButton="filled" type="button" (click)="reload()" [disabled]="loading()">
+          Reload product
+        </button>
+      } @else if (!details) {
+        <button
+          matButton="filled"
+          type="submit"
+          [style.background-color]="deleting ? '#a12020' : null"
+          [disabled]="blocked"
+        >
+          {{ creating ? 'Create product' : editing ? 'Save changes' : action }}
+        </button>
+      }
+    }
+  </mat-dialog-actions>
+</form>

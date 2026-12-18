@@ -1,34 +1,98 @@
-<div>
-  <h1>Product inventory</h1>
-  <button matButton="outlined" [disabled]="store.loading()" (click)="store.refresh()">
-    Refresh
-  </button>
+<div class="heading">
+  <h1 tabindex="-1">Product inventory</h1>
+  <button matButton="outlined" (click)="store.refresh()">↻ Refresh</button>
+  <button matButton="filled" id="new" (click)="open('New Product')">＋ New Product</button>
 </div>
-@if (store.loading()) {
-  <p role="status">Loading products…</p>
-} @else if (store.error(); as problem) {
-  <p role="alert">{{ problem.title }} Select Refresh to try again.</p>
-} @else if (!store.products().length) {
-  <p role="status">No products in inventory.</p>
-} @else {
-  <table aria-label="Product inventory">
-    <thead>
-      <tr>
-        <th scope="col">Product</th>
-        <th scope="col">Price (EUR)</th>
-        <th scope="col">Stock</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (product of store.products(); track product.id) {
+<h2>All inventory</h2>
+@let stats = store.summary();
+<dl>
+  <div>
+    <dt>Products</dt>
+    <dd>{{ stats?.count ?? '—' }}</dd>
+  </div>
+  <div>
+    <dt>Total units</dt>
+    <dd>{{ stats?.total ?? '—' }}</dd>
+  </div>
+  <div>
+    <dt>Low stock (1–5)</dt>
+    <dd>{{ stats?.low ?? '—' }}</dd>
+  </div>
+  <div>
+    <dt>Out of stock</dt>
+    <dd>{{ stats?.empty ?? '—' }}</dd>
+  </div>
+</dl>
+<section aria-label="Products">
+  <form [formGroup]="filters" role="search">
+    <label
+      >Search by name<input type="search" placeholder="Search products…" formControlName="name"
+    /></label>
+    <label>Min stock<input inputmode="numeric" placeholder="0" formControlName="min" /></label>
+    <label>Max stock<input inputmode="numeric" placeholder="Any" formControlName="max" /></label>
+    <button matButton type="button" (click)="filters.reset()">Clear filters</button>
+  </form>
+  @if (filters.invalid) {
+    <p role="alert">
+      Use whole units from 0 to 2147483647, minimum ≤ maximum. Filters not applied.
+    </p>
+  }
+  @if (store.loading()) {
+    <p role="status">Loading products…</p>
+  } @else if (store.readFailure(); as error) {
+    <p role="alert">
+      {{ error.detail || error.title }} Select Refresh to try again. {{ error.traceId }}
+    </p>
+  } @else if (!store.products().length) {
+    <p role="status">
+      {{ filtered() ? 'No products match these filters.' : 'No products in inventory.' }}
+    </p>
+  } @else {
+    <span class="cdk-visually-hidden" role="status"
+      >{{ store.products().length }} products shown</span
+    >
+    <table aria-label="Product inventory">
+      <thead>
         <tr>
-          <th scope="row">
-            {{ product.name }}<small>#{{ product.id }}</small>
-          </th>
-          <td>{{ product.price }}</td>
-          <td>{{ product.stock }}</td>
+          <th>Product</th>
+          <th>Price (EUR)</th>
+          <th>Units</th>
+          <th>Status</th>
+          <th>Actions</th>
         </tr>
-      }
-    </tbody>
-  </table>
-}
+      </thead>
+      <tbody>
+        @for (p of store.products(); track p.id) {
+          <tr>
+            <th scope="row">
+              <button class="link" #nameButton (click)="open('Product details', p, nameButton)">
+                {{ p.name }}</button><small>#{{ p.id }}</small>
+            </th>
+            <td>€{{ p.price }}</td>
+            <td>{{ p.stock }}<span> units</span></td>
+            <td>
+              <b [class.low]="low(p.stock)" [class.empty]="!p.stock">{{
+                !p.stock ? 'Out of stock' : low(p.stock) ? 'Low stock' : 'In stock'
+              }}</b>
+            </td>
+            <td>
+              <button
+                matButton
+                [id]="'action-' + p.id"
+                [matMenuTriggerFor]="menu"
+                [attr.aria-label]="'Actions for ' + p.name + ' #' + p.id"
+              >
+                Actions ▾
+              </button>
+              <mat-menu #menu="matMenu">
+                @for (action of actions; track action) {
+                  <button mat-menu-item (click)="open(action, p)">{{ action }}</button>
+                }
+              </mat-menu>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

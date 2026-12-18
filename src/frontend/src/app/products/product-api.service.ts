@@ -14,14 +14,13 @@ function decode<T>(text: string | null): T {
   ) as T;
 }
 
+export const exactPrice = /^(0|[1-9]\d{0,15})(\.\d{1,2}0*)?$/;
+
 function encode(
   request: CreateProductRequest | UpdateProductRequest,
   fields: { stock: number } | { version: string },
 ) {
-  if (
-    typeof request.price !== 'string' ||
-    !/^(0|[1-9]\d{0,15})(\.\d{1,2}0*)?$/.test(request.price)
-  ) {
+  if (typeof request.price !== 'string' || !exactPrice.test(request.price)) {
     throw new RangeError('Expected an exact EUR amount in whole cents.');
   }
   const { name, description, price } = request;

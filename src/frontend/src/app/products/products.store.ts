@@ -1,6 +1,17 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, finalize, map, Observable, Subject, switchMap } from 'rxjs';
+import {
+  ReplaySubject,
+  forkJoin,
+  throwError,
+  catchError,
+  EMPTY,
+  finalize,
+  map,
+  Observable,
+  Subject,
+  switchMap,
+} from 'rxjs';
 import { CreateProductRequest, ProblemDetails, Product, UpdateProductRequest } from './product';
 import { ProductApiService } from './product-api.service';
 
@@ -9,10 +20,26 @@ interface StockRange {
   max: number;
 }
 
+export const isLow = (stock: number) => stock > 0 && stock <= 5;
+
 @Injectable()
 export class ProductsStore {
   private readonly api = inject(ProductApiService);
-  private readonly reads = new Subject<void>();
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly reads = new Subject<boolean>();
+  private readonly inventory = signal<readonly Product[] | null>(null);
+  readonly readFailure = computed(() => this.readError());
+  readonly summary = computed(() => {
+    const all = this.inventory();
+    return (
+      all && {
+        count: all.length,
+        total: all.reduce((sum, p) => sum + p.stock, 0),
+        low: all.filter((p) => isLow(p.stock)).length,
+        empty: all.filter((p) => !p.stock).length,
+      }
+    );
+  });
   private readonly rows = signal<readonly Product[]>([]);
   private readonly reading = signal(false);
   private readonly writing = signal(false);
@@ -33,11 +60,18 @@ export class ProductsStore {
   constructor() {
     this.reads
       .pipe(
-        switchMap(() => {
+        switchMap((refresh) => {
           this.reading.set(true);
           this.readError.set(null);
-          return this.query().pipe(
+          const filtered = !!(this.name || this.range);
+          const query = this.query();
+          const result =
+            filtered && (refresh || !this.inventory()) && this.dashboard
+              ? forkJoin({ rows: query, all: this.api.list() })
+              : query.pipe(map((rows) => ({ rows, all: filtered ? this.inventory() : rows })));
+          return result.pipe(
             catchError((error: ProblemDetails) => {
+              if (refresh) this.inventory.set(null);
               this.readError.set(error);
               return EMPTY;
             }),
@@ -46,9 +80,19 @@ export class ProductsStore {
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((products) => this.rows.set(products));
+      .subscribe(({ rows, all }) => {
+        this.rows.set(rows);
+        this.inventory.set(all);
+      });
   }
 
+  private dashboard = false;
+  setFilters(name: string, range?: StockRange) {
+    this.dashboard = true;
+    this.name = name;
+    this.range = range;
+    this.reads.next(false);
+  }
   select(id: number | null) {
     this.selectedId.set(id);
   }
@@ -62,7 +106,8 @@ export class ProductsStore {
   }
   refresh() {
     this.writeError.set(null);
-    this.reads.next();
+    this.inventory.set(null);
+    this.reads.next(true);
   }
 
   private query() {
@@ -77,28 +122,44 @@ export class ProductsStore {
   }
 
   create(request: CreateProductRequest) {
-    this.mutate(this.api.create(request));
+    return this.mutate(this.api.create(request));
   }
   update(id: number, request: UpdateProductRequest) {
-    this.mutate(this.api.update(id, request));
+    return this.mutate(this.api.update(id, request));
   }
   delete(id: number) {
-    this.mutate(this.api.delete(id));
+    return this.mutate(this.api.delete(id));
   }
   addToStock(id: number, quantity: number) {
-    this.mutate(this.api.addToStock(id, quantity));
+    return this.mutate(this.api.addToStock(id, quantity));
   }
   decrementStock(id: number, quantity: number) {
-    this.mutate(this.api.decrementStock(id, quantity));
+    return this.mutate(this.api.decrementStock(id, quantity));
   }
 
-  private mutate(operation: Observable<unknown>) {
-    if (this.writing()) return;
+  // Eager, single execution even if several observers consume the result.
+  private mutate<T>(operation: Observable<T>): Observable<T> {
+    if (this.writing())
+      return throwError(() => ({ status: 409, title: 'Another change is in progress.' }));
+    const result = new ReplaySubject<T>(1);
     this.writing.set(true);
     this.writeError.set(null);
-    operation.pipe(finalize(() => this.writing.set(false))).subscribe({
-      next: () => this.refresh(),
-      error: (error: ProblemDetails) => this.writeError.set(error),
-    });
+    operation
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.writing.set(false)),
+      )
+      .subscribe({
+        next: (value) => {
+          this.refresh();
+          result.next(value);
+        },
+        error: (error: ProblemDetails) => {
+          this.writeError.set(error);
+          result.error(error);
+        },
+        complete: () => result.complete(),
+      });
+    return result.asObservable();
   }
 }
