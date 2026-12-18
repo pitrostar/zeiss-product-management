@@ -1,0 +1,116 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+            dotnet-tools.json
+      - run: dotnet tool restore
+      - run: dotnet restore ProductManagement.slnx
+      - run: dotnet build ProductManagement.slnx --no-restore
+      - run: dotnet format ProductManagement.slnx --verify-no-changes --no-restore
+      - name: Check EF model without connecting to a server
+        env:
+          ConnectionStrings__DefaultConnection: Server=localhost;Database=ModelCheck;Integrated Security=true
+        run: >-
+          dotnet ef migrations has-pending-model-changes
+          --project src/backend/ProductManagement.Infrastructure
+          --startup-project src/backend/ProductManagement.Api --no-build
+      - name: Unit and SQL Server integration tests
+        run: dotnet test ProductManagement.slnx --no-build --no-restore --logger trx
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-results
+          path: tests/*/TestResults/*.trx
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: npm install --global npm@11.21.3
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm test -- --watch=false --reporters=default --reporters=junit --output-file=test-results/unit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: frontend-results
+          path: src/frontend/test-results/unit.xml
+          retention-days: 7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+            dotnet-tools.json
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:e2e -- --reporter=list,junit
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME: test-results/e2e.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: chromium-results
+          path: |
+            src/frontend/test-results/e2e.xml
+            src/frontend/test-results/**/error-context.md
+          retention-days: 7
+
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - working-directory: src/frontend
+        run: |
+          npm install --global npm@11.21.3
+          npm ci
+          npx playwright install --with-deps chromium --only-shell
+      - name: Build images and verify disposable stack
+        shell: bash
+        run: node src/frontend/compose-smoke.mjs 2>&1 | tee smoke.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: compose-diagnostics
+          path: smoke.log
+          retention-days: 7
