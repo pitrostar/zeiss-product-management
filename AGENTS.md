@@ -116,6 +116,16 @@ local secret storage. Never print secrets in logs, terminals or reports.
 Do not access unrelated repositories or credentials. Obtain explicit approval
 before changing global machine configuration.
 
+## Container and CI checks
+
+Keep the existing SQL service and project-scoped volume. Never run destructive
+tests or volume removal on development. Use the [full-stack instructions](README.md#run-the-complete-application)
+and keep migration execution separate from API startup. Never dump resolved
+Compose settings. After frontend and Chromium setup run
+`node src/frontend/compose-smoke.mjs` from the root for disposable stack checks.
+Keep CI credentials ephemeral, Ryuk enabled and artifacts free of secrets.
+Validate workflow edits with actionlint. Local checks do not establish remote CI success.
+
 ## Validation commands
 
 Run from the repository root. Full integration tests require local Docker

@@ -2,7 +2,11 @@
 
 Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 8 complete and approved (ZEISS-027–028).
+- **Current milestone:** Sprint 9 (ZEISS-029–030) complete and approved.
+  [ADR-004](adr/004-full-stack-compose.md) records the accepted
+  [Compose](../compose.yaml) topology. The [GitHub Actions workflow](../.github/workflows/ci.yml)
+  has been validated locally, not on GitHub.
+- Sprint 8 complete and approved (ZEISS-027–028).
   Sprint 7 is integrated (ZEISS-022–026).
   Sprint 6 (ZEISS-020 and ZEISS-021) is integrated.
 - **Sprint 5 complete and approved:**
@@ -60,7 +64,7 @@ New products have a transient ID of zero.
 The API startup registers controllers, Problem Details and health checks.
 It composes scoped Application commands and queries with the SQL Server
 repository and system clock without connecting or migrating at startup.
-All nine product operations are available over HTTP. Development exposes
+All nine product operations are available over HTTP. Development and Assessment expose
 Swagger UI and one OpenAPI 3.1.1 document. Angular provides a responsive inventory dashboard and product dialogs.
 
 ## SQL Server development environment
@@ -222,9 +226,38 @@ decisions](../README.md#angular-client).
   other engines, physical devices or formal WCAG audit. Transport ambiguity
   is mocked. Docker may publish the Ryuk cleanup helper beyond loopback.
 
+## Sprint 9 validation
+
+- Clean baseline: local main and worktree at 5199172 (26 commits).
+  SDK 10.0.116 restored tools and packages. Build passed with no warnings
+  or errors using disabled build servers after a stalled shared build.
+  Formatting and EF model checks passed. All 107 tests passed (38 Domain,
+  25 Application, 44 integration). No EF migration or business rules changed.
+- Node 24.24.0 and npm 11.21.3: clean install, production build, ESLint,
+  Prettier, 34 unit tests and four isolated Chromium tests passed with
+  Ryuk enabled for disposable SQL Server. TRX and JUnit output verified.
+- Compose 5.8.1: checked default loopback mappings and empty password
+  rejection. Built the images and started a unique disposable project with
+  ephemeral ports and a password containing dollar, semicolon and quote
+  characters. Verified eight initial products, Assessment Swagger/OpenAPI,
+  a Chromium search and creation on the compiled SPA, deletion and uncached
+  proxied 404 Problem Details. With SQL stopped, liveness stayed 200 and
+  readiness returned 503. Recreating containers retained the new product,
+  did not restore the deleted seed and disabled Swagger in Production.
+  Incorrect migration credentials returned exit 1 and left the API unstarted.
+  Disposable containers, networks and volumes were removed. The development
+  container ID, start time, volume, product count and checksum, and sequence
+  state matched the read-only baseline.
+- The [host smoke command](../src/frontend/compose-smoke.mjs) timed out on
+  published HTTP ports. A standalone Nginx control accepted loopback TCP
+  but returned no HTTP bytes. The stack checks above used a temporary
+  Playwright container on the disposable bridge instead. No firewall changes.
+- actionlint 1.7.9 passed. The workflow has not been run on GitHub.
+
 ## Remaining verification
 
-These checks assume one shared database and do not establish exactly-once
-delivery after ambiguous failures. A dedicated migration runner
-and full-stack Compose startup remain planned. See the
-[requirements](requirements.md) and [roadmap](implementation-plan.md).
+Confirm published HTTP access on a host with working Docker bridge
+connectivity and review an actual CI run when available. The concurrency
+checks assume one shared database and do not establish exactly-once
+delivery after ambiguous failures. See the [requirements](requirements.md)
+and [roadmap](implementation-plan.md).

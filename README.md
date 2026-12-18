@@ -3,7 +3,59 @@
 A product and inventory management assessment for Carl Zeiss Vision International.
 The .NET 10 backend supports product CRUD, inventory adjustments and queries
 through nine REST operations backed by SQL Server. The Angular client manages live inventory.
-Full-stack Docker execution is not yet implemented.
+
+## Run the complete application
+
+Use Docker Engine with a current Compose plugin supporting `up --wait` on
+Linux x86-64. Allow memory for the builds and SQL Server (4 GiB container
+limit). Starting SQL Server Developer accepts Microsoft's EULA; use only for
+development and assessment. No host .NET, Node or Angular CLI is needed.
+
+From the repository root, **only for a new checkout without an existing file**:
+
+```sh
+cp .env.example .env
+```
+
+Set `MSSQL_SA_PASSWORD` inside the single quotes in `.env` (unique, at
+least eight characters, three of uppercase, lowercase, digits and symbols).
+Single quotes preserve literal dollar signs. Never source or commit the file.
+For an existing database keep the same project name, volume and password.
+Stop conflicting native listeners or adjust `FRONTEND_PORT` (4200),
+`API_PORT` (5050) and `MSSQL_PORT` (1433). All publish to 127.0.0.1 only.
+
+```sh
+docker compose up --build -d --wait
+docker compose ps -a
+```
+
+Open [inventory](http://localhost:4200/products) or the
+[API](http://localhost:5050/api/products). The example selects
+`API_ENVIRONMENT=Assessment` for [Swagger UI](http://localhost:5050/swagger/index.html)
+and [OpenAPI](http://localhost:5050/openapi/v1.json) without development
+diagnostics. Omit that setting for Production with both routes disabled.
+
+SQL must become healthy, then database-migration must exit **0** before
+the API starts. The initial migration inserts eight samples only once.
+[Readiness](http://localhost:5050/ready) checks SQL connectivity; [liveness](http://localhost:5050/health)
+does not. Nginx serves Angular routes and proxies relative `/api` calls.
+
+```sh
+docker compose config --quiet
+docker compose logs --tail=80 sqlserver database-migration api frontend
+docker compose down
+```
+
+Check port conflicts, memory, the original password and migration exit status
+on failure. If containers are healthy but localhost times out, check published
+ports and Docker bridge connectivity. Do not share environment dumps or
+resolved configuration. **Safe shutdown:** `down` retains the named volume;
+repeat `up` above to resume. **Destructive:** `down -v` deletes the database;
+never use it to troubleshoot development data.
+
+For native development run [SQL only](#local-sql-server-zeiss-006),
+[build the backend](#build-and-test), [migrate and start the API](#initialize-the-database-and-run-the-api)
+and [start Angular](#angular-client).
 
 ## What works today
 
@@ -115,7 +167,7 @@ the Development host from the repository root:
 ASPNETCORE_ENVIRONMENT=Development python3 scripts/local-db.py run --project src/backend/ProductManagement.Api --no-build --no-launch-profile -- --urls http://localhost:5050
 ```
 
-Base URL: <http://localhost:5050>. In Development, open
+Base URL: <http://localhost:5050>. In Development or Assessment, open
 [Swagger UI](http://localhost:5050/swagger/index.html) or the
 [OpenAPI document](http://localhost:5050/openapi/v1.json). ASP.NET Core
 generates one document; Swagger UI serves its interactive viewer. Neither
@@ -383,7 +435,7 @@ For an externally configured server, supply `ConnectionStrings__DefaultConnectio
 through the environment (or `ConnectionStrings:DefaultConnection` through a
 secure configuration provider). Run the commands with `dotnet` in place of
 `python3 scripts/local-db.py`. Target `ProductManagementDb` on the host's
-loopback port, or `sqlserver,1433` from a future Compose service. Keep secrets
+loopback port, or `sqlserver,1433` inside Compose. Keep secrets
 out of command arguments and source control.
 
 The [initial migration](src/backend/ProductManagement.Infrastructure/Persistence/Migrations/20261217200459_InitialCreate.cs)
@@ -412,7 +464,25 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-Full-stack Compose startup and a dedicated migration runner remain planned.
+[ADR-004](docs/adr/004-full-stack-compose.md) documents the container topology
+and migration gate.
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pushes and pull requests. The backend
+job restores, builds, checks formatting and model drift, and runs unit and
+SQL integration tests. The frontend job checks lint, formatting, production
+build, unit tests and the isolated Chromium runner. The Compose job builds
+the images and exercises startup, browser creation, API errors, SQL outage,
+restart persistence and failed migration gating. Reports include TRX, JUnit
+and failure diagnostics, not resolved Compose settings.
+
+To run the [Compose smoke test](src/frontend/compose-smoke.mjs) locally after
+the [Chromium prerequisites](#chromium-end-to-end-tests), run
+`node src/frontend/compose-smoke.mjs` from the root. It needs working Docker
+loopback publishing, not a running development stack. It generates a unique
+project and password, ignores the local env file, discovers ephemeral ports
+and removes only that project's containers, volume, network and local images.
 
 See the [engineering standards](docs/development-standards.md),
 [implementation plan](docs/implementation-plan.md) and
