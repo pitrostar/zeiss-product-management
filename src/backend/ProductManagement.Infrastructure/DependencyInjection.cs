@@ -19,7 +19,8 @@ public static class DependencyInjection
     private static string GetConnectionString(IConfiguration configuration)
     {
         // Explicit local mode must never redirect a local migration to an external server.
-        var password = configuration["LocalSql:Password"];
+        var localPassword = configuration["LocalSql:Password"];
+        var password = localPassword ?? configuration["ComposeSql:Password"];
         if (password is null)
         {
             var connectionString = configuration.GetConnectionString("DefaultConnection");
@@ -31,15 +32,17 @@ public static class DependencyInjection
             return connectionString;
         }
 
+        var port = 1433;
         if (string.IsNullOrWhiteSpace(password) ||
-            !int.TryParse(configuration["LocalSql:Port"], out var port) || port is < 1 or > 65535)
+            (localPassword is not null &&
+             (!int.TryParse(configuration["LocalSql:Port"], out port) || port is < 1 or > 65535)))
         {
             throw new InvalidOperationException("Local SQL Server requires a password and a valid host port.");
         }
 
         return new SqlConnectionStringBuilder
         {
-            DataSource = $"127.0.0.1,{port}",
+            DataSource = localPassword is null ? "sqlserver,1433" : $"127.0.0.1,{port}",
             InitialCatalog = "ProductManagementDb",
             UserID = "sa",
             Password = password,

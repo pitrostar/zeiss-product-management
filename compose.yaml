@@ -1,3 +1,10 @@
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: src/backend/Dockerfile
+  environment: &database
+    ComposeSql__Password: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env or the shell}"
+
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
@@ -22,6 +29,54 @@ services:
       timeout: 8s
       retries: 6
       start_period: 60s
+
+  database-migration:
+    <<: *backend
+    command: ["migrate"]
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    environment:
+      <<: *database
+      ASPNETCORE_ENVIRONMENT: "${API_ENVIRONMENT:-Production}"
+    depends_on:
+      database-migration:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${API_PORT:-5050}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status rest <&3
+          test "$$status" = 200
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build: ./src/frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+
+networks:
+  default:
+    driver: bridge
 
 volumes:
   sqlserver-data:
