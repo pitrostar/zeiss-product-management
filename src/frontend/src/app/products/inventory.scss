@@ -1,0 +1,33 @@
+div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+h1 {
+  font: var(--mat-sys-headline-medium);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+th,
+td {
+  padding: 0.8rem 0.4rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  overflow-wrap: anywhere;
+}
+th:first-child {
+  text-align: left;
+  width: 48%;
+}
+thead {
+  background: var(--mat-sys-surface-container);
+}
+small {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}

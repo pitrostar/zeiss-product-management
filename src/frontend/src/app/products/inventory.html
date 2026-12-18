@@ -1,0 +1,34 @@
+<div>
+  <h1>Product inventory</h1>
+  <button matButton="outlined" [disabled]="store.loading()" (click)="store.refresh()">
+    Refresh
+  </button>
+</div>
+@if (store.loading()) {
+  <p role="status">Loading products…</p>
+} @else if (store.error(); as problem) {
+  <p role="alert">{{ problem.title }} Select Refresh to try again.</p>
+} @else if (!store.products().length) {
+  <p role="status">No products in inventory.</p>
+} @else {
+  <table aria-label="Product inventory">
+    <thead>
+      <tr>
+        <th scope="col">Product</th>
+        <th scope="col">Price (EUR)</th>
+        <th scope="col">Stock</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (product of store.products(); track product.id) {
+        <tr>
+          <th scope="row">
+            {{ product.name }}<small>#{{ product.id }}</small>
+          </th>
+          <td>{{ product.price }}</td>
+          <td>{{ product.stock }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
