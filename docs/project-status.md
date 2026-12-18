@@ -17,7 +17,7 @@ Last reviewed: 2026-12-18
 - **Completed in Sprint 1:** ZEISS-003 [requirements and acceptance criteria](requirements.md),
   ZEISS-004 [Product entity](../src/backend/ProductManagement.Domain/Products/Product.cs)
   and ZEISS-005 [business rules and unit tests](../tests/ProductManagement.Domain.UnitTests/Products/ProductTests.cs).
-- **ZEISS-006:** [Local SQL Server setup](../README.md#local-sql-server-zeiss-006)
+- **ZEISS-006:** [Local SQL Server setup](../README.md#native-development)
   verified and approved.
 - **Completed in Sprint 2:** ZEISS-007 EF Core persistence, ZEISS-008
   [sequence-backed identifiers](adr/002-product-id-generation.md) and ZEISS-009
