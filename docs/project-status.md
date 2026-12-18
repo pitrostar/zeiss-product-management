@@ -2,9 +2,10 @@
 
 Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 5 complete and approved.
+- **Current milestone:** Sprint 6 complete and approved (ZEISS-020 and ZEISS-021).
+  Next: ZEISS-022 product inventory dashboard.
+- **Sprint 5 complete and approved:**
   ZEISS-018 covers distributed identifiers and ZEISS-019 covers stock concurrency.
-  Next: ZEISS-020 Angular application foundation.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
   audit and stabilization, ZEISS-001-COMMIT initial Git history and ZEISS-002
   engineering standards and repository instructions.
@@ -59,7 +60,7 @@ The API startup registers controllers, Problem Details and health checks.
 It composes scoped Application commands and queries with the SQL Server
 repository and system clock without connecting or migrating at startup.
 All nine product operations are available over HTTP. Development exposes
-Swagger UI and one OpenAPI 3.1.1 document. Angular is not implemented.
+Swagger UI and one OpenAPI 3.1.1 document. Angular provides a read-only inventory route.
 
 ## SQL Server development environment
 
@@ -157,9 +158,32 @@ remained there, not at the earlier 100007. SQL Server had restarted between
 checks. A cache gap is possible under [ADR-002](adr/002-product-id-generation.md);
 the cause was not established. No sequence reset was performed.
 
+## Sprint 6 validation
+
+The [Angular shell and products feature](../src/frontend/src/app) use standalone
+components, Material, strict TypeScript and SCSS. Start the API, then run
+`npm ci` and `npm start` from `src/frontend`. The development proxy forwards
+`/api/**` to `http://127.0.0.1:5050`. The nine-operation client keeps EUR
+prices exact. Signals expose feature state; switchMap cancels stale reads,
+and successful writes reload the active filters. See [client setup and
+decisions](../README.md#angular-client).
+
+- Baseline matched main at 9311dbe (17 commits). Backend build: zero warnings
+  and errors; 38 Domain, 25 Application and 44 integration tests passed.
+- npm install and clean npm ci passed with zero reported vulnerabilities.
+  Optional WASM tooling had a transitive emnapi peer conflict under
+  `--strict-peer-deps`; standard npm resolution needed no overrides.
+  npm also warned about deprecated dts-resolver and unapproved install scripts.
+- Production build, ESLint, Prettier and all 16 Vitest tests passed.
+- Browser rendered eight development products and refreshed via keyboard.
+  Proxied GETs for list, ID 100000, search (ens) and stock (25–25) returned
+  200. No development writes or sequence resets. Client writes tested with
+  mocked HTTP only.
+
 ## Remaining verification
 
 These checks assume one shared database and do not establish exactly-once
-delivery after ambiguous failures. Angular, a dedicated migration runner
+delivery after ambiguous failures. Dashboard controls, CRUD, stock forms, validation,
+end-to-end journeys, a dedicated migration runner
 and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).

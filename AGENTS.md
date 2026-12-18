@@ -57,12 +57,19 @@ distributed ID uniqueness in the database, never with static counters,
 process-local locks or `MAX(id) + 1`. Protect concurrent stock changes from
 lost updates and never allow negative inventory. Verify before claiming support.
 
-## Frontend rules (planned)
+## Frontend rules
 
 Use Angular 22 standalone components organized by feature, strict TypeScript,
 Reactive Forms and HttpClient. Use Signals and RxJS where appropriate; justify
 global state libraries with actual complexity. Build accessible, responsive
 views with explicit loading, empty, success and error states.
+
+In `src/frontend`, run `npm ci` then `npm start` with the API on
+`http://127.0.0.1:5050`. Keep the CLI proxy and relative `/api` URLs.
+Keep HTTP and exact decimal price conversion in ProductApiService under
+`src/app/products`. Use ProductsStore for cancelable queries and refresh
+after confirmed writes. Never automatically replay a stock delta.
+The inventory view is read-only; dashboard and forms are separate tasks.
 
 ## Testing rules
 
@@ -132,7 +139,10 @@ git diff --check
 git status --short --untracked-files=all
 ```
 
-Expand validation as frontend tests land. Only report success for commands actually run and completed successfully.
+From `src/frontend`, run `npm ci`, `npm run build`, `npm run lint`,
+`npm run format:check` and `npm test -- --watch=false`. See
+[Sprint 6 validation](docs/project-status.md#sprint-6-validation) for results.
+Only report success for commands actually run and completed successfully.
 
 ## Definition of done
 

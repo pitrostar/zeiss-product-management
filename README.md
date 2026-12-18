@@ -2,8 +2,8 @@
 
 A product and inventory management assessment for Carl Zeiss Vision International.
 The .NET 10 backend supports product CRUD, inventory adjustments and queries
-through nine REST operations backed by SQL Server. The Angular client and
-full-stack Docker execution are not yet implemented.
+through nine REST operations backed by SQL Server. The Angular client displays live inventory.
+Full-stack Docker execution is not yet implemented.
 
 ## What works today
 
@@ -15,6 +15,49 @@ full-stack Docker execution are not yet implemented.
   maps products with EF Core, including generated IDs and a shadow rowversion.
 - Integration tests exercise all nine routes and verify ID allocation and
   stock changes through two independent API processes sharing SQL Server.
+
+## Angular client
+
+Start the [development API](#rest-api) first. Use Node 24.24.0 (see
+[.nvmrc](.nvmrc)) and npm 11.21.3. No global CLI is required.
+
+```sh
+cd src/frontend
+npm ci
+npm start
+```
+
+Open [inventory](http://localhost:4200/products). The standalone shell lazy-loads
+the [products feature](src/frontend/src/app/products). Refresh only reads data.
+The [CLI proxy](src/frontend/proxy.conf.json) forwards relative `/api/**` requests
+to `http://127.0.0.1:5050`. Production hosting must route those requests to
+the API and serve the SPA on client routes.
+
+The feature-scoped ProductsStore exposes signals for rows, selection by ID,
+pending reads/writes and errors. RxJS switchMap cancels superseded reads.
+An empty name clears search. Stock alone uses stock-level; with both filters,
+apply inclusive bounds locally to the complete server name results, preserving
+SQL matching. Revisit this if results become paginated. One write runs at a
+time; success reloads the current query. Never retry an uncertain stock write
+automatically. Read back and reconcile first.
+
+ProductApiService reads product JSON as text with lossless-json because
+JavaScript numbers cannot represent all decimal(18,2) cents. Keep EUR values
+as decimal strings from input through display. Send unquoted numeric tokens,
+rejecting out-of-range values and nonzero sub-cent digits. Use plain decimal
+notation, not exponents, grouping or locale separators. Precision already
+lost upstream cannot be recovered; no client monetary arithmetic is provided.
+
+From the same directory, validate with:
+
+```sh
+npm run build
+npm run lint
+npm run format:check
+npm test -- --watch=false
+```
+
+See [Sprint 6 results](docs/project-status.md#sprint-6-validation).
 
 ## REST API
 
@@ -323,7 +366,7 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-The next milestone is the Angular application foundation (ZEISS-020).
+Next is the inventory dashboard (ZEISS-022), followed by CRUD and stock forms.
 Full-stack Compose startup and a dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),
