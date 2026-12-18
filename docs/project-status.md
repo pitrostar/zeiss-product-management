@@ -3,11 +3,11 @@
 Last reviewed: 2026-12-18
 
 - **Current milestone:** ZEISS-031 and ZEISS-032 approved, including the price correction.
-  [v1.0.0](release-notes.md) awaits explicit developer approval.
+  ZEISS-033: [v1.0.0 release notes](release-notes.md) finalized. No tag or publication.
 - Sprint 9 (ZEISS-029–030) complete and approved.
   [ADR-004](adr/004-full-stack-compose.md) records the accepted
   [Compose](../compose.yaml) topology. The [GitHub Actions workflow](../.github/workflows/ci.yml)
-  has been validated locally, not on GitHub.
+  passed on GitHub in [CI #1](#remote-ci-verification).
 - Sprint 8 complete and approved (ZEISS-027–028).
   Sprint 7 is integrated (ZEISS-022–026).
   Sprint 6 (ZEISS-020 and ZEISS-021) is integrated.
@@ -254,7 +254,7 @@ decisions](../README.md#angular-client).
   published HTTP ports. A standalone Nginx control accepted loopback TCP
   but returned no HTTP bytes. The stack checks above used a temporary
   Playwright container on the disposable bridge instead. No firewall changes.
-- actionlint 1.7.9 passed. The workflow has not been run on GitHub.
+- actionlint 1.7.9 passed locally during Sprint 9.
 
 ## Sprint 10 validation
 
@@ -294,8 +294,17 @@ new bridge. No firewall or development database changes were made.
 Persistence, outage and migration-failure evidence above is from Sprint 9,
 not a new pass.
 
-## Remaining verification
+### Remote CI verification
 
-Repeat the disposable smoke on a host with published-port access to new
-bridges. GitHub Actions has not run remotely. ZEISS-033 is pending developer
-approval; no release has been tagged or published.
+The developer confirmed that GitHub Actions CI #1 passed on `main` at
+`2152d76` in 4m 52s. The [workflow](../.github/workflows/ci.yml) at that
+revision requires all three jobs to pass:
+
+| Job | Result | Checks |
+| --- | --- | --- |
+| `backend` | Passed | .NET build, formatting, EF model, unit and SQL Server integration tests |
+| `frontend` | Passed | ESLint, Prettier, production build, unit tests and Chromium E2E |
+| `compose` | Passed | Image builds and disposable full-stack smoke test |
+
+The remote Compose pass verifies the stack on the GitHub runner. It does
+not establish published-port access to new bridges on the Ubuntu VM.

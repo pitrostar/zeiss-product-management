@@ -36,7 +36,8 @@ HTTP test names are shortened to the method prefix in [ProductHttpTests](../test
   unconditional deletion, inclusive bounds and Problem Details are design
   choices. See the [contracts](requirements.md#project-decisions) and [ADRs](adr).
 - **Recommendations:** R-01 OpenAPI is covered by [ApiContractTests](../tests/ProductManagement.IntegrationTests/Products/ApiContractTests.cs).
-  R-02 [CI](../.github/workflows/ci.yml) is implemented and linted locally;
-  remote execution and failure propagation remain unverified.
+  R-02 [CI #1](project-status.md#remote-ci-verification) passed all three
+  jobs on `main` at `2152d76`. A deliberately failing test has not been used
+  to verify failure propagation.
 - **Optional:** O-01 BDD was not adopted. Compose, dashboard totals,
   low-stock labels and browser automation supplement the assessment.

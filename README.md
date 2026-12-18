@@ -176,4 +176,4 @@ the repository root. It creates and removes its own Compose project and volume.
   not replace assistive technology testing or a formal accessibility audit.
 
 See [assessment compliance](docs/assessment-compliance.md), [verification
-history](docs/project-status.md) and [draft release notes](docs/release-notes.md).
+history](docs/project-status.md) and [v1.0.0 release notes](docs/release-notes.md).

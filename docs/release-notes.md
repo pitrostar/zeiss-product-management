@@ -1,6 +1,6 @@
-# v1.0.0 — draft for developer approval
+# v1.0.0
 
-Unreleased. No tag or publication has been authorized.
+ZEISS-033 release notes. This version has not been tagged or published.
 
 ## Product and inventory management
 
@@ -24,10 +24,15 @@ No new migration is needed for the price correction.
 
 Local checks passed: 108 backend tests including distributed SQL scenarios,
 34 frontend tests, four Chromium journeys, builds, formatting, EF model
-consistency, ESLint and actionlint. GitHub Actions has not run remotely.
-The Ubuntu development stack passed host checks, but the separate disposable
-Compose smoke timed out on host HTTP access. See [Sprint 10 evidence](project-status.md#sprint-10-validation)
-for the separate disposable smoke result and [assessment coverage](assessment-compliance.md).
+consistency, ESLint and actionlint. See [assessment coverage](assessment-compliance.md).
+
+[GitHub Actions CI #1](project-status.md#remote-ci-verification) passed on
+`main` at `2152d76` in 4m 52s. The backend, frontend and Compose jobs all
+passed, including the disposable full-stack smoke test.
+
+On the [Ubuntu VM](project-status.md#ubuntu-host-and-disposable-compose-evidence),
+the development stack passed host checks, but HTTP access to a new disposable
+Compose bridge timed out. The remote pass does not resolve that VM limitation.
 
 This is a local assessment configuration, not a secured deployment. IDs are
 finite and unique within one database. Deletes are unconditional; stock
