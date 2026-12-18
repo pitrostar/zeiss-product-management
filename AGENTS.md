@@ -69,7 +69,9 @@ In `src/frontend`, run `npm ci` then `npm start` with the API on
 Keep HTTP and exact decimal price conversion in ProductApiService under
 `src/app/products`. Use ProductsStore for cancelable queries and refresh
 after confirmed writes. Never automatically replay a stock delta.
-The inventory view is read-only; dashboard and forms are separate tasks.
+Keep dashboard totals independent of filters. Low stock (1–5) is presentation only.
+Preserve drafts on conflicts and require review against a fresh version.
+Use mocked HTTP or disposable databases for UI write tests.
 
 ## Testing rules
 
@@ -141,7 +143,7 @@ git status --short --untracked-files=all
 
 From `src/frontend`, run `npm ci`, `npm run build`, `npm run lint`,
 `npm run format:check` and `npm test -- --watch=false`. See
-[Sprint 6 validation](docs/project-status.md#sprint-6-validation) for results.
+[Sprint 7 validation](docs/project-status.md#sprint-7-validation) for results.
 Only report success for commands actually run and completed successfully.
 
 ## Definition of done

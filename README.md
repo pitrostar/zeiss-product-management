@@ -2,7 +2,7 @@
 
 A product and inventory management assessment for Carl Zeiss Vision International.
 The .NET 10 backend supports product CRUD, inventory adjustments and queries
-through nine REST operations backed by SQL Server. The Angular client displays live inventory.
+through nine REST operations backed by SQL Server. The Angular client manages live inventory.
 Full-stack Docker execution is not yet implemented.
 
 ## What works today
@@ -29,6 +29,19 @@ npm start
 
 Open [inventory](http://localhost:4200/products). The standalone shell lazy-loads
 the [products feature](src/frontend/src/app/products). Refresh only reads data.
+Search and inclusive stock bounds apply after 300 ms. Blank bounds default
+to zero and 2147483647. All inventory summarizes the full list, not the
+visible matches. Low stock means 1–5 units in the UI only; zero is separate.
+Filtered refreshes fetch both lists; concurrent changes can occur between reads.
+
+New Product accepts initial stock. Select a name for UTC details or open
+Actions to edit, permanently delete with confirmation, or adjust stock.
+Dialogs fetch the current record before acting. After an edit conflict,
+reload, compare the latest values with the retained draft and acknowledge
+review before saving. Only dedicated stock commands change balances.
+Projections are advisory. If a response is lost, reload and reconcile the
+balance before submitting another adjustment; a read cannot prove which
+writer applied a change. Use mocked HTTP or isolated databases for write tests.
 The [CLI proxy](src/frontend/proxy.conf.json) forwards relative `/api/**` requests
 to `http://127.0.0.1:5050`. Production hosting must route those requests to
 the API and serve the SPA on client routes.
@@ -57,7 +70,7 @@ npm run format:check
 npm test -- --watch=false
 ```
 
-See [Sprint 6 results](docs/project-status.md#sprint-6-validation).
+See [Sprint 7 results](docs/project-status.md#sprint-7-validation).
 
 ## REST API
 
@@ -366,7 +379,7 @@ enforces uniqueness; a single additional index on Stock supports selective
 range queries. It adds write cost on stock changes. A conventional name
 index would not generally accelerate arbitrary substring matches.
 
-Next is the inventory dashboard (ZEISS-022), followed by CRUD and stock forms.
+Automated end-to-end browser journeys remain planned.
 Full-stack Compose startup and a dedicated migration runner remain planned.
 
 See the [engineering standards](docs/development-standards.md),

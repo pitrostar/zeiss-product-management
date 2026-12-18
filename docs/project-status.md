@@ -2,8 +2,8 @@
 
 Last reviewed: 2026-12-18
 
-- **Current milestone:** Sprint 6 complete and approved (ZEISS-020 and ZEISS-021).
-  Next: ZEISS-022 product inventory dashboard.
+- **Current milestone:** Sprint 7 complete and approved (ZEISS-022–026).
+  Sprint 6 (ZEISS-020 and ZEISS-021) is integrated.
 - **Sprint 5 complete and approved:**
   ZEISS-018 covers distributed identifiers and ZEISS-019 covers stock concurrency.
 - **Completed:** ZEISS-000 development environment, ZEISS-001 repository
@@ -60,7 +60,7 @@ The API startup registers controllers, Problem Details and health checks.
 It composes scoped Application commands and queries with the SQL Server
 repository and system clock without connecting or migrating at startup.
 All nine product operations are available over HTTP. Development exposes
-Swagger UI and one OpenAPI 3.1.1 document. Angular provides a read-only inventory route.
+Swagger UI and one OpenAPI 3.1.1 document. Angular provides a responsive inventory dashboard and product dialogs.
 
 ## SQL Server development environment
 
@@ -180,10 +180,24 @@ decisions](../README.md#angular-client).
   200. No development writes or sequence resets. Client writes tested with
   mocked HTTP only.
 
+## Sprint 7 validation
+
+- Clean baseline: main had 20 commits; HEAD was 8668c15. All 16 original
+  frontend tests passed before changes. Backend results above are historical.
+- Dashboard totals use unfiltered inventory. Reactive Material dialogs keep
+  exact EUR text, compare stale drafts against a fresh version and require
+  a fresh balance after uncertain stock writes. See [UX decisions](../README.md#angular-client).
+- npm ci (prefer-offline), production build, ESLint, Prettier and all 29
+  frontend tests passed, including 13 new mocked HTTP and UI cases.
+- Browser checks used intercepted GET fixtures on port 4217 because the API
+  was unavailable on 5050. Checked desktop, 768px and 390px layouts, keyboard
+  opening, dialog labelling and Escape focus restoration. No development writes.
+- Still verify with assistive technology and exercise real API workflows,
+  concurrent edits and stock recovery against an isolated database in E2E.
+
 ## Remaining verification
 
 These checks assume one shared database and do not establish exactly-once
-delivery after ambiguous failures. Dashboard controls, CRUD, stock forms, validation,
-end-to-end journeys, a dedicated migration runner
+delivery after ambiguous failures. Automated end-to-end journeys, a dedicated migration runner
 and full-stack Compose startup remain planned. See the
 [requirements](requirements.md) and [roadmap](implementation-plan.md).
