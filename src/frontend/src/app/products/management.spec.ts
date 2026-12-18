@@ -222,3 +222,57 @@ it('shows timestamps and exact prices in read-only details', () => {
   expect(dialog.textContent).toContain(product.price);
   expect(dialog.querySelector('button[type=submit]')).toBeNull();
 });
+
+it.each([408, 503, 200])(
+  'keeps a decrement locked through a failed recovery after HTTP %i',
+  (status) => {
+    const ref = open('Remove Stock');
+    const d = ref.componentInstance;
+    d.fields.quantity.setValue('2');
+    d.submit();
+    expect(ref.disableClose).toBe(true);
+    http.expectOne(item + '/decrement-stock/2').flush('{}', { status, statusText: 'Response' });
+    expect(ref.disableClose).toBe(false);
+    expect(d.message()).toContain('uncertain');
+    d.reload();
+    http.expectOne(item).flush(null, { status: 503, statusText: 'Unavailable' });
+    d.submit();
+    expect(d.blocked).toBe(true);
+    http.expectNone(() => true);
+    d.reload();
+    http.expectOne(item).flush(wire.replace('"stock":5', '"stock":3'));
+    expect(d.balance).toBe(1);
+    expect(d.blocked).toBe(false);
+    http.expectNone(() => true);
+  },
+);
+
+it('requires a new review on each conflict and retains exact draft cents', () => {
+  const d = open('Edit product').componentInstance;
+  d.fields.price.setValue('9007199254740993.01');
+  for (const version of ['second', 'third']) {
+    d.submit();
+    const put = http.expectOne({ method: 'PUT', url: item });
+    expect(put.request.body).toContain('"price":9007199254740993.01');
+    put.flush({ title: 'Conflict' }, conflict);
+    d.reload();
+    http.expectOne(item).flush(wire.replace('opaque', version));
+    expect(d.current()?.version).toBe(version);
+    expect(d.reviewed()).toBe(false);
+    expect(d.blocked).toBe(true);
+    d.reviewed.set(true);
+  }
+});
+
+it('never repeats a confirmed delete when the subsequent list refresh fails', () => {
+  const d = open('Delete product').componentInstance;
+  d.submit();
+  http.expectOne(item).flush(null, empty);
+  http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+  expect(d.store.mutating()).toBe(false);
+  expect(d.store.readFailure()?.status).toBe(503);
+  d.submit();
+  d.store.refresh();
+  http.expectOne(url).flush('[]');
+  expect(d.store.readFailure()).toBeNull();
+});

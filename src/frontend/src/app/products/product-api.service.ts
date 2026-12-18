@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { LosslessNumber, parse, stringify } from 'lossless-json';
 import { catchError, defer, map, Observable, throwError } from 'rxjs';
 import { CreateProductRequest, Product, ProblemDetails, UpdateProductRequest } from './product';
+import { maxStock } from './validation';
 
 const url = '/api/products';
 
@@ -95,15 +96,26 @@ export class ProductApiService {
     return this.http.delete<void>(`${url}/${id}`).pipe(catchError(failure));
   }
   addToStock(id: number, quantity: number) {
-    return this.adjust(`${url}/${id}/add-to-stock/${quantity}`);
+    return this.adjust(id, `${url}/${id}/add-to-stock/${quantity}`);
   }
   decrementStock(id: number, quantity: number) {
-    return this.adjust(`${url}/${id}/decrement-stock/${quantity}`);
+    return this.adjust(id, `${url}/${id}/decrement-stock/${quantity}`);
   }
-  private adjust(path: string) {
-    return this.http
-      .post(path, null, { responseType: 'text' })
-      .pipe(map(decode<Product>), catchError(failure));
+  private adjust(id: number, path: string) {
+    return this.http.post(path, null, { responseType: 'text' }).pipe(
+      map((text) => {
+        const result = decode<Product>(text);
+        if (
+          result?.id !== id ||
+          !Number.isInteger(result.stock) ||
+          result.stock < 0 ||
+          result.stock > maxStock
+        )
+          throw new Error('Unconfirmed stock balance');
+        return result;
+      }),
+      catchError(failure),
+    );
   }
   private read<T>(path: string, params?: Record<string, string | number>) {
     return this.http
