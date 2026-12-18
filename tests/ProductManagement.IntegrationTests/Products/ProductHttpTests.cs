@@ -150,6 +150,30 @@ public sealed class ProductHttpTests(SqlServerFixture server) : IAsyncLifetime
     }
 
     [Fact(Timeout = 60000)]
+    public async Task PricesAsync_ExactRepresentationsRoundTripThroughCreateAndUpdate()
+    {
+        foreach (var (number, expected) in new[]
+        {
+            ("0", 0m), ("1.2300", 1.23m), ("123e-2", 1.23m),
+            ("9999999999999999.99", 9_999_999_999_999_999.99m)
+        })
+        {
+            using var create = new StringContent(
+                $$"""{"name":"Lens","price":{{number}},"stock":0}""", Encoding.UTF8, "application/json");
+            var created = await ReadAsync<ProductDto>(await _client.PostAsync(Products, create, Token), HttpStatusCode.Created);
+            Assert.Equal(expected, created.Price);
+            Assert.Equal(expected, (await GetAsync(created.Id)).Price);
+
+            var other = await CreateAsync("Frame", 1);
+            using var update = new StringContent(
+                $$"""{"name":"Updated","price":{{number}},"version":"{{other.Version}}"}""",
+                Encoding.UTF8, "application/json");
+            await NoContentAsync(await _client.PutAsync($"{Products}/{other.Id}", update, Token));
+            Assert.Equal(expected, (await GetAsync(other.Id)).Price);
+        }
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task CreateAsync_InvalidBodiesReturnSafeErrorsWithoutInserting()
     {
         var before = await ListAsync("");
@@ -158,6 +182,7 @@ public sealed class ProductHttpTests(SqlServerFixture server) : IAsyncLifetime
             ("""{"price":0,"stock":0}""", "name"),
             ("""{"name":"Lens","stock":0}""", "price"),
             ("""{"name":"Lens","price":0}""", "stock"),
+            ("""{"name":"Lens","price":1e-40,"stock":0}""", "price"),
             ("""{"name":"Lens","price":1.001,"stock":0}""", "price"),
             ("""{"name":"Lens","price":"1","stock":0}""", "price"),
             ("""{"name":"Lens","price":0,"stock":-1}""", "stock"),
@@ -187,6 +212,10 @@ public sealed class ProductHttpTests(SqlServerFixture server) : IAsyncLifetime
         await InvalidAsync(await _client.PutAsJsonAsync(path, new { valid.Version, valid.price }, Token), "name");
         await InvalidAsync(await _client.PutAsJsonAsync(path, new { valid.name, valid.Version, valid.price, stock = 2 }, Token), "stock");
         await InvalidAsync(await _client.PutAsJsonAsync(path, new { valid.name, valid.Version, valid.price, id = 100000 }, Token), "id");
+        using var rounded = new StringContent(
+            $$"""{"name":"New","price":1.00000000000000000000000000001,"version":"{{product.Version}}"}""",
+            Encoding.UTF8, "application/json");
+        await InvalidAsync(await _client.PutAsync(path, rounded, Token), "price");
         Assert.Equal(product, await GetAsync(product.Id));
         await NoContentAsync(await _client.PutAsJsonAsync(path, valid, Token));
         Assert.Equal(7, (await GetAsync(product.Id)).Stock);
